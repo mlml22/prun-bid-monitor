@@ -86,6 +86,7 @@
     .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
     .section-head h2 { margin: 0; font-size: 1.35rem; font-weight: 400; }
     .section-head span { color: var(--muted); font-size: 12px; }
+    .section-head__side { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem 0.7rem; }
     .table-card { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -117,6 +118,45 @@
     .empty { padding: 1.8rem 0.8rem; color: var(--muted); text-align: center; font-size: 12px; }
     .note { margin: 0.7rem 0 0; padding: 0.6rem 0.7rem; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: 4px; font-size: 12px; line-height: 1.6; }
     .note strong { color: var(--text); font-weight: 400; }
+    .filter-menu { position: relative; z-index: 3; }
+    .filter-menu > summary { list-style: none; }
+    .filter-menu > summary::-webkit-details-marker { display: none; }
+    .filter-trigger {
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 0.55rem;
+      min-height: 2rem; min-width: 8.5rem; padding: 0.32rem 0.65rem;
+      color: var(--text); background: #1b1e1b; border: 1px solid #5a605a; border-radius: 4px;
+      font-size: 12px; white-space: nowrap; cursor: pointer;
+    }
+    .filter-trigger:hover, .filter-menu[open] .filter-trigger,
+    .filter-menu[open] .filter-trigger { border-color: var(--orange); background: #252925; }
+    .filter-trigger::after { content: "▾"; color: var(--muted); font-size: 11px; }
+    .filter-popover {
+      position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 20;
+      width: min(21rem, calc(100vw - 2rem)); padding: 0.8rem;
+      color: var(--text); background: #202320; border: 1px solid #5a605a; border-radius: 6px;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.62);
+    }
+    .filter-popover__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.55rem; }
+    .filter-popover__head strong { display: block; font-size: 13px; font-weight: 400; }
+    .filter-popover__head span { display: block; margin-top: 0.12rem; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .filter-link { padding: 0; color: var(--orange); background: transparent; border: 0; font-size: 11px; white-space: nowrap; }
+    .filter-link:hover { color: var(--text); text-decoration: underline; }
+    .filter-search {
+      width: 100%; min-height: 2rem; padding: 0.35rem 0.5rem; color: var(--text);
+      background: #0c0d0c; border: 1px solid var(--line); border-radius: 4px; outline: 0; font-size: 12px;
+    }
+    .filter-search:focus { border-color: var(--orange); }
+    .filter-options { display: grid; gap: 0.22rem; max-height: 14rem; margin-top: 0.5rem; overflow-y: auto; }
+    .filter-option { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2rem; padding: 0.22rem 0.35rem; border-radius: 3px; }
+    .filter-option:hover { background: #282c28; }
+    .filter-option label { display: flex; align-items: center; gap: 0.45rem; min-width: 0; color: var(--text); cursor: pointer; font-size: 12px; }
+    .filter-option input { flex: 0 0 auto; width: 0.95rem; height: 0.95rem; accent-color: var(--orange); }
+    .filter-option__ticker { font-weight: 700; letter-spacing: 0.03em; }
+    .filter-option__count { margin-left: auto; color: var(--muted); font-size: 10px; }
+    .filter-only { padding: 0.1rem 0.35rem; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 3px; font-size: 10px; }
+    .filter-only:hover { color: var(--orange); border-color: var(--line); }
+    .filter-hint { margin: 0.55rem 0 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .filter-options__empty { padding: 0.8rem 0.35rem; color: var(--muted); text-align: center; font-size: 11px; }
     .footer { margin-top: 2rem; padding: 1rem 0 1.5rem; color: var(--muted); border-top: 1px solid var(--line); font-size: 11px; }
     .toast { position: fixed; right: 1rem; bottom: 1rem; max-width: min(420px, calc(100% - 2rem)); padding: 0.7rem 0.85rem; color: var(--text); background: #202020; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; opacity: 0; pointer-events: none; transform: translateY(0.4rem); transition: 160ms ease; }
     .toast.visible { opacity: 1; transform: translateY(0); }
@@ -126,7 +166,9 @@
       .wrap { width: calc(100% - 1.5rem); }
       .topbar { flex-direction: column; gap: 0.75rem; padding-top: 1.4rem; }
       .stats { grid-template-columns: repeat(2, 1fr); }
-      .section-head { align-items: flex-start; flex-direction: column; gap: 0.25rem; }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 0.5rem; }
+      .section-head__side { align-items: flex-start; justify-content: flex-start; }
+      .filter-popover { left: 0; right: auto; }
       .key-form { align-items: stretch; }
       .key-form .btn { flex: 1 1 120px; }
       table { min-width: 880px; }
@@ -176,7 +218,27 @@
     </section>
 
     <section class="section">
-      <div class="section-head"><h2>上次非顶部 BID 的本次结果</h2><span id="rebidMeta">需要两次刷新后才有对比</span></div>
+      <div class="section-head">
+        <h2>上次非顶部 BID 的本次结果</h2>
+        <div class="section-head__side">
+          <span id="rebidMeta">需要两次刷新后才有对比</span>
+          <details class="filter-menu" id="materialFilter">
+            <summary class="filter-trigger" id="materialFilterSummary">材料黑名单</summary>
+            <div class="filter-popover">
+              <div class="filter-popover__head">
+                <div>
+                  <strong>隐藏材料</strong>
+                  <span>勾选后只隐藏本表中的对应材料</span>
+                </div>
+                <button class="filter-link" type="button" id="clearMaterialFilters">清空</button>
+              </div>
+              <input class="filter-search" id="materialSearch" type="search" placeholder="搜索材料，例如 RAT" autocomplete="off" spellcheck="false">
+              <div class="filter-options" id="materialOptions"></div>
+              <p class="filter-hint" id="materialFilterMeta">刷新后显示当前结果中的材料</p>
+            </div>
+          </details>
+        </div>
+      </div>
       <div class="table-card">
         <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num">上次剩余</th><th class="num">上次 BID</th><th class="num">本次剩余</th><th class="num">本次最高 BID</th><th class="num">当前位置</th><th>当前订单</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
         <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID。第一次刷新建立基线，之后刷新即可比较。</div>
@@ -192,7 +254,26 @@
     </section>
 
     <section class="section">
-      <div class="section-head"><h2>当前未完成 BID 的盘口位置</h2><span>FIO 买盘第一条视为最上面</span></div>
+      <div class="section-head">
+        <h2>当前未完成 BID 的盘口位置</h2>
+        <div class="section-head__side">
+          <span>FIO 买盘第一条视为最上面</span>
+          <details class="filter-menu" id="cxFilter">
+            <summary class="filter-trigger" id="cxFilterSummary">全部 CX</summary>
+            <div class="filter-popover">
+              <div class="filter-popover__head">
+                <div>
+                  <strong>交易所筛选</strong>
+                  <span>可单选，也可多选</span>
+                </div>
+                <button class="filter-link" type="button" id="cxSelectAll">全部 CX</button>
+              </div>
+              <div class="filter-options" id="cxOptions"></div>
+              <p class="filter-hint">未勾选任何交易所时自动恢复全部 CX。</p>
+            </div>
+          </details>
+        </div>
+      </div>
       <div class="table-card">
         <div class="table-scroll"><table><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num">剩余数量</th><th class="num">我的 BID</th><th class="num">最高 BID</th><th class="num">价差</th><th class="num">队列位置</th><th>订单</th></tr></thead><tbody id="checkBody"></tbody></table></div>
         <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
@@ -206,9 +287,15 @@
   <script>
     const KEY_STORAGE = "prun-bid-monitor:key";
     const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
+    const EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:exchange-filter:v1";
+    const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v1";
     const FIO_BASE = "https://rest.fnar.net";
     const APP_HEADER = "prun-bid-monitor-v1";
-    const state = { previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [], user: "", lastSync: null };
+    const EXCHANGES = ["AI1", "CI1", "IC1", "NC1"];
+    const state = {
+      previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [],
+      user: "", lastSync: null, exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist())
+    };
 
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]));
@@ -241,6 +328,31 @@
 
     function storedKey() { return localStorage.getItem(KEY_STORAGE) || ""; }
     function snapshotKey(user) { return SNAPSHOT_PREFIX + user; }
+
+    function loadExchangeFilter() {
+      try {
+        const values = JSON.parse(localStorage.getItem(EXCHANGE_FILTER_STORAGE) || "null");
+        const selected = Array.isArray(values)
+          ? values.map((value) => String(value).toUpperCase()).filter((value) => EXCHANGES.includes(value))
+          : [];
+        return selected.length ? selected : [...EXCHANGES];
+      } catch { return [...EXCHANGES]; }
+    }
+
+    function loadMaterialBlacklist() {
+      try {
+        const values = JSON.parse(localStorage.getItem(MATERIAL_BLACKLIST_STORAGE) || "[]");
+        return Array.isArray(values) ? values.map((value) => String(value).toUpperCase()) : [];
+      } catch { return []; }
+    }
+
+    function saveExchangeFilter() {
+      try { localStorage.setItem(EXCHANGE_FILTER_STORAGE, JSON.stringify([...state.exchangeFilter])); } catch { /* ignore storage errors */ }
+    }
+
+    function saveMaterialBlacklist() {
+      try { localStorage.setItem(MATERIAL_BLACKLIST_STORAGE, JSON.stringify([...state.materialBlacklist])); } catch { /* ignore storage errors */ }
+    }
 
     function loadSnapshot(user) {
       try {
@@ -410,18 +522,50 @@
       $("topCount").textContent = fmt(state.checks.filter((x) => x.position === 1).length);
       $("rebidCount").textContent = fmt(state.rebidResults.filter((x) => x.result === "已到顶部").length);
       $("rebidMeta").textContent = state.previous?.checks ? `上次记录 ${state.previous.checks.filter((x) => x.position > 1).length} 条非顶部 BID` : "需要两次刷新后才有对比";
+      renderFilters();
       renderRebid(); renderChanges(); renderChecks();
     }
 
+    function renderFilters() {
+      const selected = EXCHANGES.filter((exchange) => state.exchangeFilter.has(exchange));
+      $("cxFilterSummary").textContent = selected.length === EXCHANGES.length ? "全部 CX" : selected.join("、");
+      $("cxOptions").innerHTML = EXCHANGES.map((exchange) => `
+        <div class="filter-option">
+          <label><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>
+          <button class="filter-only" type="button" data-only-exchange="${exchange}">仅此</button>
+        </div>`).join("");
+      renderMaterialFilter();
+    }
+
+    function renderMaterialFilter() {
+      const tickers = [...new Set(state.rebidResults.map((row) => String(row.ticker || "").toUpperCase()).filter(Boolean))].sort();
+      const query = String($("materialSearch").value || "").trim().toUpperCase();
+      const visible = query ? tickers.filter((ticker) => ticker.includes(query)) : tickers;
+      const hiddenRows = state.rebidResults.filter((row) => state.materialBlacklist.has(String(row.ticker || "").toUpperCase())).length;
+      $("materialFilterSummary").textContent = state.materialBlacklist.size ? `材料黑名单 (${state.materialBlacklist.size})` : "材料黑名单";
+      $("materialFilterMeta").textContent = tickers.length
+        ? `当前结果 ${tickers.length} 种材料 · 已隐藏 ${hiddenRows} 行`
+        : "刷新后显示当前结果中的材料";
+      $("materialOptions").innerHTML = visible.length ? visible.map((ticker) => {
+        const count = state.rebidResults.filter((row) => String(row.ticker || "").toUpperCase() === ticker).length;
+        return `<label class="filter-option">
+          <span><input type="checkbox" data-material="${esc(ticker)}" ${state.materialBlacklist.has(ticker) ? "checked" : ""}> <span class="filter-option__ticker">${esc(ticker)}</span></span>
+          <span class="filter-option__count">${count} 行</span>
+        </label>`;
+      }).join("") : `<div class="filter-options__empty">${tickers.length ? "没有匹配的材料" : "暂无材料"}</div>`;
+    }
+
     function renderRebid() {
-      $("rebidBody").innerHTML = state.rebidResults.map((row) => {
+      const rows = state.rebidResults.filter((row) => !state.materialBlacklist.has(String(row.ticker || "").toUpperCase()));
+      $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
         return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${c?.topBid == null ? "—" : price(c.topBid)}</td><td class="num">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
       }).join("");
       const empty = $("rebidEmpty");
-      empty.hidden = state.rebidResults.length > 0;
+      empty.hidden = rows.length > 0;
       if (!state.previous?.checks) empty.textContent = "上一次快照没有记录盘口位置；本次刷新已开始记录，下一次刷新即可比较。";
       else if (!state.rebidResults.length) empty.textContent = "上次快照没有非顶部 BID。";
+      else if (!rows.length) empty.textContent = `当前 ${state.rebidResults.length} 条记录都被材料黑名单隐藏。`;
     }
 
     function renderChanges() {
@@ -434,7 +578,9 @@
     }
 
     function renderChecks() {
-      const rows = [...state.checks].sort((a, b) => {
+      const rows = state.checks
+        .filter((row) => state.exchangeFilter.has(String(row.exchange || "").toUpperCase()))
+        .sort((a, b) => {
         const rank = (x) => x.position > 1 ? 0 : x.position == null ? 1 : 2;
         return rank(a) - rank(b) || (a.ticker + a.exchange).localeCompare(b.ticker + b.exchange);
       });
@@ -444,7 +590,10 @@
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
-      empty.textContent = state.openBids.length ? "盘口读取失败或没有可显示结果。" : "当前没有未完成 BID。";
+      if (!state.openBids.length) empty.textContent = "当前没有未完成 BID。";
+      else if (!state.checks.length) empty.textContent = "盘口读取失败或没有可显示结果。";
+      else if (!rows.length) empty.textContent = "当前交易所筛选下没有未完成 BID。";
+      else empty.textContent = "当前没有可显示的未完成 BID。";
     }
 
     function resetView() {
@@ -454,6 +603,7 @@
       $("rebidEmpty").textContent = "尚未刷新 FIO。"; $("changeEmpty").textContent = "尚未刷新 FIO。"; $("checkEmpty").textContent = "尚未刷新 FIO。";
       $("completedCount").textContent = "—"; $("openCount").textContent = "—"; $("notTopCount").textContent = "—"; $("topCount").textContent = "—"; $("rebidCount").textContent = "—";
       $("userLabel").textContent = "—"; $("syncLabel").textContent = "—"; $("snapshotLabel").textContent = "—";
+      renderFilters();
       setStatus("未连接 FIO");
     }
 
@@ -499,6 +649,64 @@
       $("fioKey").value = "";
       resetView();
       toast("已清除浏览器中的 FIO Key");
+    });
+
+    $("cxSelectAll").addEventListener("click", () => {
+      state.exchangeFilter = new Set(EXCHANGES);
+      saveExchangeFilter();
+      renderFilters();
+      renderChecks();
+    });
+
+    $("cxOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-exchange]");
+      if (!input) return;
+      const exchange = input.dataset.exchange;
+      if (input.checked) state.exchangeFilter.add(exchange);
+      else state.exchangeFilter.delete(exchange);
+      if (!state.exchangeFilter.size) {
+        state.exchangeFilter = new Set(EXCHANGES);
+        toast("至少保留一个交易所，已恢复全部 CX");
+      }
+      saveExchangeFilter();
+      renderFilters();
+      renderChecks();
+    });
+
+    $("cxOptions").addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-only-exchange]");
+      if (!button) return;
+      state.exchangeFilter = new Set([button.dataset.onlyExchange]);
+      saveExchangeFilter();
+      renderFilters();
+      renderChecks();
+    });
+
+    $("materialOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-material]");
+      if (!input) return;
+      const ticker = input.dataset.material.toUpperCase();
+      if (input.checked) state.materialBlacklist.add(ticker);
+      else state.materialBlacklist.delete(ticker);
+      saveMaterialBlacklist();
+      renderMaterialFilter();
+      renderRebid();
+    });
+
+    $("materialSearch").addEventListener("input", renderMaterialFilter);
+    $("clearMaterialFilters").addEventListener("click", () => {
+      state.materialBlacklist.clear();
+      saveMaterialBlacklist();
+      renderMaterialFilter();
+      renderRebid();
+      toast("已清空材料黑名单");
+    });
+
+    $("cxFilter").addEventListener("toggle", () => {
+      if ($("cxFilter").open) $("materialFilter").open = false;
+    });
+    $("materialFilter").addEventListener("toggle", () => {
+      if ($("materialFilter").open) $("cxFilter").open = false;
     });
 
     if (storedKey()) refresh(); else resetView();
