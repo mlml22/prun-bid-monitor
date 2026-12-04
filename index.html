@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23080808%27/%3E%3Cpath d=%27M18 18h28v6H26v8h16v6H26v14h-8V18Z%27 fill=%27%23eee9df%27/%3E%3C/svg%3E">
+  <title>PrUn BID 挂单巡检</title>
+  <style>
+    :root {
+      --bg: #080808;
+      --panel: #111111;
+      --panel-2: #171717;
+      --line: #303030;
+      --line-soft: #242424;
+      --text: #eee9df;
+      --muted: #9a958c;
+      --green: #83c69a;
+      --orange: #d8a34b;
+      --red: #db7777;
+      --blue: #83a9d8;
+      --font: "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", serif;
+    }
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 85% 0%, rgba(216, 163, 75, 0.08), transparent 28rem),
+        var(--bg);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .wrap { width: min(calc(100% - 2.5rem), 1280px); margin-inline: auto; }
+    .topbar {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 2rem;
+      padding: 2.2rem 0 1.5rem; border-bottom: 1px solid var(--line);
+    }
+    .kicker { margin: 0 0 0.45rem; color: var(--muted); font-size: 12px; letter-spacing: 0.12em; }
+    h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 4rem); font-weight: 400; line-height: 1.1; letter-spacing: 0.01em; }
+    .subtitle { max-width: 44rem; margin: 0.85rem 0 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+    .status {
+      flex: 0 0 auto; padding: 0.4rem 0.7rem; color: var(--muted);
+      border: 1px solid var(--line); border-radius: 999px; font-size: 12px; white-space: nowrap;
+    }
+    .status.ok { color: var(--green); border-color: rgba(131, 198, 154, 0.35); }
+    .status.error { color: var(--red); border-color: rgba(219, 119, 119, 0.35); }
+    .key-panel {
+      margin-top: 1.2rem; padding: 1rem; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 8px;
+    }
+    .key-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.8rem; }
+    .key-panel__head h2 { margin: 0; font-size: 1.25rem; font-weight: 400; }
+    .key-panel__head p { margin: 0.3rem 0 0; color: var(--muted); font-size: 12px; }
+    .key-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.55rem; }
+    .key-field { display: flex; min-width: min(100%, 360px); flex: 1 1 320px; flex-direction: column; gap: 0.3rem; }
+    .key-field label { color: var(--muted); font-size: 12px; }
+    .key-field input {
+      width: 100%; min-height: 2.45rem; padding: 0.5rem 0.7rem; color: var(--text);
+      background: #0b0b0b; border: 1px solid var(--line); border-radius: 4px; outline: 0;
+    }
+    .key-field input:focus { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(216,163,75,0.1); }
+    .btn {
+      min-height: 2.45rem; padding: 0.5rem 0.85rem; color: var(--text);
+      background: #1d1d1d; border: 1px solid var(--line); border-radius: 4px; font-size: 13px;
+    }
+    .btn:hover { border-color: #686868; background: #272727; }
+    .btn.primary { color: #111; background: var(--text); border-color: var(--text); }
+    .btn.primary:hover { background: #fff; }
+    .btn.danger { color: var(--red); }
+    .btn:disabled { cursor: wait; opacity: 0.55; }
+    .key-meta { display: flex; flex-wrap: wrap; gap: 0.7rem 1.2rem; margin-top: 0.75rem; color: var(--muted); font-size: 12px; }
+    .key-meta strong { color: var(--text); font-weight: 400; }
+    .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.65rem; margin-top: 0.9rem; }
+    .stat { min-height: 112px; padding: 0.85rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { margin-top: 0.65rem; font-size: 1.7rem; line-height: 1.1; }
+    .stat-hint { margin-top: 0.45rem; color: var(--muted); font-size: 11px; }
+    .section { margin-top: 1.6rem; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
+    .section-head h2 { margin: 0; font-size: 1.35rem; font-weight: 400; }
+    .section-head span { color: var(--muted); font-size: 12px; }
+    .table-card { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { padding: 0.58rem 0.65rem; color: var(--muted); background: #151515; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; text-align: left; white-space: nowrap; }
+    td { padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #161616; }
+    .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ticker { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
+    .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; }
+    .side { display: inline-flex; padding: 0.17rem 0.35rem; border-radius: 3px; font-size: 10px; }
+    .side.buy { color: var(--green); background: rgba(131,198,154,0.1); }
+    .side.sell { color: var(--orange); background: rgba(216,163,75,0.1); }
+    .result { display: inline-flex; padding: 0.17rem 0.35rem; border-radius: 3px; font-size: 10px; white-space: nowrap; }
+    .result.ok { color: var(--green); background: rgba(131,198,154,0.1); }
+    .result.warn { color: var(--orange); background: rgba(216,163,75,0.12); }
+    .result.partial { color: var(--blue); background: rgba(131,169,216,0.1); }
+    .result.missing { color: var(--muted); background: rgba(255,255,255,0.05); }
+    .order-id { display: inline-block; max-width: 8rem; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .muted { color: var(--muted); }
+    .empty { padding: 1.8rem 0.8rem; color: var(--muted); text-align: center; font-size: 12px; }
+    .note { margin: 0.7rem 0 0; padding: 0.6rem 0.7rem; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: 4px; font-size: 12px; line-height: 1.6; }
+    .note strong { color: var(--text); font-weight: 400; }
+    .footer { margin-top: 2rem; padding: 1rem 0 1.5rem; color: var(--muted); border-top: 1px solid var(--line); font-size: 11px; }
+    .toast { position: fixed; right: 1rem; bottom: 1rem; max-width: min(420px, calc(100% - 2rem)); padding: 0.7rem 0.85rem; color: var(--text); background: #202020; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; opacity: 0; pointer-events: none; transform: translateY(0.4rem); transition: 160ms ease; }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.error { color: var(--red); border-color: rgba(219,119,119,0.35); }
+    @media (max-width: 1100px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) {
+      .wrap { width: calc(100% - 1.5rem); }
+      .topbar { flex-direction: column; gap: 0.75rem; padding-top: 1.4rem; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 0.25rem; }
+      .key-form { align-items: stretch; }
+      .key-form .btn { flex: 1 1 120px; }
+      table { min-width: 880px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div>
+        <p class="kicker">PRUN / FIO / READ ONLY</p>
+        <h1>BID 挂单巡检</h1>
+        <p class="subtitle">检查上次刷新之后完成了哪些挂单，以及当前未完成 BID 是否位于买盘第一条。数据只读，手动刷新。</p>
+      </div>
+      <div class="status" id="status">未连接 FIO</div>
+    </header>
+
+    <section class="key-panel">
+      <div class="key-panel__head">
+        <div>
+          <h2>FIO 连接</h2>
+          <p>Key 只保存在当前浏览器。用户名会通过 FIO /auth 自动识别。</p>
+        </div>
+      </div>
+      <form class="key-form" id="keyForm">
+        <div class="key-field">
+          <label for="fioKey">FIO REST API Key</label>
+          <input id="fioKey" type="password" placeholder="粘贴 FIO REST Key" autocomplete="off" spellcheck="false">
+        </div>
+        <button class="btn primary" type="submit" id="saveBtn">保存并刷新</button>
+        <button class="btn" type="button" id="refreshBtn">刷新 FIO</button>
+        <button class="btn danger" type="button" id="clearKeyBtn">清除 Key</button>
+      </form>
+      <div class="key-meta">
+        <span>当前用户：<strong id="userLabel">—</strong></span>
+        <span>最后刷新：<strong id="syncLabel">—</strong></span>
+        <span>上次快照：<strong id="snapshotLabel">—</strong></span>
+      </div>
+    </section>
+
+    <section class="stats">
+      <article class="stat"><div class="stat-label">本次完成 / 消失</div><div class="stat-value" id="completedCount">—</div><div class="stat-hint">对比上一次快照</div></article>
+      <article class="stat"><div class="stat-label">当前未完成 BID</div><div class="stat-value" id="openCount">—</div><div class="stat-hint">PLACED / PARTIALLY_FILLED</div></article>
+      <article class="stat"><div class="stat-label">非顶部 BID</div><div class="stat-value" id="notTopCount">—</div><div class="stat-hint">不是买盘第一条</div></article>
+      <article class="stat"><div class="stat-label">顶部 BID</div><div class="stat-value" id="topCount">—</div><div class="stat-hint">当前买盘第一条</div></article>
+      <article class="stat"><div class="stat-label">上次非顶部已到顶部</div><div class="stat-value" id="rebidCount">—</div><div class="stat-hint">材料级结果</div></article>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>上次非顶部 BID 的本次结果</h2><span id="rebidMeta">需要两次刷新后才有对比</span></div>
+      <div class="table-card">
+        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num">上次剩余</th><th class="num">上次 BID</th><th class="num">本次剩余</th><th class="num">本次最高 BID</th><th class="num">当前位置</th><th>当前订单</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
+        <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID。第一次刷新建立基线，之后刷新即可比较。</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>上次刷新后的挂单变化</h2><span>完成 / 消失 / 部分成交</span></div>
+      <div class="table-card">
+        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num">上次剩余</th><th class="num">本次剩余</th><th class="num">限价</th><th>当前订单</th></tr></thead><tbody id="changeBody"></tbody></table></div>
+        <div class="empty" id="changeEmpty">第一次刷新只建立基线，不会产生对比结果。</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>当前未完成 BID 的盘口位置</h2><span>FIO 买盘第一条视为最上面</span></div>
+      <div class="table-card">
+        <div class="table-scroll"><table><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num">剩余数量</th><th class="num">我的 BID</th><th class="num">最高 BID</th><th class="num">价差</th><th class="num">队列位置</th><th>订单</th></tr></thead><tbody id="checkBody"></tbody></table></div>
+        <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
+      </div>
+    </section>
+
+    <p class="note"><strong>口径：</strong>“最上面”指 FIO <code>/exchange/{ticker}.{exchange}</code> 返回的 BuyingOrders 第一条。若同价，时间更早的订单优先。旧订单取消重挂后会按“材料 + 交易所”重新匹配；第一次找不到订单时会等待 2 秒重试一次。</p>
+    <footer class="footer">PRUN BID 巡检 · FIO READ ONLY · LOCAL SNAPSHOT · 宋体黑底版</footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    const KEY_STORAGE = "prun-bid-monitor:key";
+    const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
+    const FIO_BASE = "https://rest.fnar.net";
+    const APP_HEADER = "prun-bid-monitor-v1";
+    const state = { previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [], user: "", lastSync: null };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]));
+    const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+    const fmt = (value) => new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(num(value));
+    const price = (value) => new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(num(value));
+    const stamp = (value) => value ? new Date(value).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
+
+    function toast(text, error = false) {
+      const el = $("toast");
+      el.textContent = text;
+      el.className = "toast visible" + (error ? " error" : "");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => { el.className = "toast"; }, 4200);
+    }
+
+    function busy(on) {
+      $("saveBtn").disabled = on;
+      $("refreshBtn").disabled = on;
+      $("saveBtn").textContent = on ? "读取中…" : "保存并刷新";
+    }
+
+    function setStatus(text, kind = "") {
+      const el = $("status");
+      el.textContent = text;
+      el.className = "status" + (kind ? " " + kind : "");
+    }
+
+    function storedKey() { return localStorage.getItem(KEY_STORAGE) || ""; }
+    function snapshotKey(user) { return SNAPSHOT_PREFIX + user; }
+
+    function loadSnapshot(user) {
+      try {
+        const value = JSON.parse(localStorage.getItem(snapshotKey(user)) || "null");
+        return value && Array.isArray(value.orders) ? value : null;
+      } catch { return null; }
+    }
+
+    function saveSnapshot(user, orders, checks, savedAt) {
+      const payload = {
+        savedAt,
+        orders: orders.filter((o) => o.isOpen).map((o) => ({
+          id: o.id, status: o.status, initial: o.initial, remaining: o.remaining, filled: o.filled,
+          side: o.side, ticker: o.ticker, exchange: o.exchange, limit: o.limit, currency: o.currency, createdAt: o.createdAt
+        })),
+        checks: checks.map((c) => ({
+          id: c.id, ticker: c.ticker, exchange: c.exchange, side: c.side, remaining: c.remaining,
+          limit: c.limit, currency: c.currency, position: c.position, topBid: c.topBid, gap: c.gap
+        }))
+      };
+      try { localStorage.setItem(snapshotKey(user), JSON.stringify(payload)); } catch { /* ignore storage errors */ }
+    }
+
+    async function fio(path, key, json = true) {
+      const response = await fetch(FIO_BASE + path, {
+        headers: { Authorization: key, "X-FIO-Application": APP_HEADER },
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error(response.status === 401 ? "FIO Key 无效或已撤销" : `FIO HTTP ${response.status}`);
+      if (response.status === 204) return json ? [] : "";
+      const text = await response.text();
+      if (!json) return text;
+      if (!text) return [];
+      try { return JSON.parse(text); } catch { throw new Error("FIO 返回的不是有效 JSON"); }
+    }
+
+    function normalizeOrders(payload) {
+      const list = Array.isArray(payload) ? payload : payload?.Orders ?? payload?.orders ?? [];
+      if (!Array.isArray(list)) return [];
+      return list.map((raw, i) => {
+        const status = String(raw.Status ?? raw.status ?? "UNKNOWN").toUpperCase();
+        const initial = num(raw.InitialAmount ?? raw.Amount);
+        const remaining = status === "FILLED" ? 0 : Math.max(0, num(raw.Amount ?? raw.RemainingAmount ?? initial, initial));
+        const sideRaw = String(raw.OrderType ?? raw.Type ?? "").toUpperCase();
+        const side = sideRaw.includes("SELL") || sideRaw === "ASK" ? "SELL" : "BUY";
+        return {
+          id: String(raw.CXOSTradeOrderId ?? raw.OrderId ?? raw.Id ?? raw.id ?? `order-${i}`),
+          status, initial, remaining, filled: Math.max(0, initial - remaining), side,
+          ticker: String(raw.MaterialTicker ?? raw.Ticker ?? "?").toUpperCase(),
+          exchange: String(raw.ExchangeCode ?? raw.Exchange ?? "?"),
+          limit: num(raw.Limit ?? raw.Price), currency: String(raw.LimitCurrency ?? raw.Currency ?? "?"),
+          createdAt: Date.parse(raw.CreatedEpochMs ?? raw.Timestamp ?? "") || Date.now(),
+          isOpen: !["FILLED", "CANCELLED", "DELETED", "EXPIRED"].includes(status) && remaining > 0
+        };
+      });
+    }
+
+    async function fetchBook(ticker, exchange) {
+      const response = await fetch(`${FIO_BASE}/exchange/${encodeURIComponent(ticker)}.${encodeURIComponent(exchange)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`盘口 HTTP ${response.status}`);
+      return response.json();
+    }
+
+    async function mapLimit(items, limit, fn) {
+      const out = new Array(items.length); let next = 0;
+      async function worker() {
+        while (true) { const i = next++; if (i >= items.length) return; out[i] = await fn(items[i], i); }
+      }
+      await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+      return out;
+    }
+
+    async function checkBids(orders) {
+      const groups = new Map();
+      for (const order of orders) {
+        const key = order.ticker + "|" + order.exchange;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(order);
+      }
+      return (await mapLimit([...groups.entries()], 4, async ([key, group]) => {
+        const [ticker, exchange] = key.split("|");
+        const build = (book) => {
+          const bids = Array.isArray(book?.BuyingOrders) ? book.BuyingOrders : [];
+          const top = bids[0];
+          return group.map((order) => {
+            const at = bids.findIndex((x) => String(x.OrderId) === String(order.id));
+            const position = at >= 0 ? at + 1 : null;
+            const topBid = top ? num(top.ItemCost) : null;
+            return { ...order, position, topBid, gap: topBid == null ? null : topBid - order.limit, isTop: position === 1 };
+          });
+        };
+        try {
+          let checks = build(await fetchBook(ticker, exchange));
+          if (checks.some((x) => x.position == null)) {
+            await new Promise((r) => setTimeout(r, 2000));
+            try { checks = build(await fetchBook(ticker, exchange)); } catch { /* keep first read */ }
+          }
+          return checks;
+        } catch (error) {
+          return group.map((order) => ({ ...order, position: null, topBid: null, gap: null, isTop: false, bookError: error.message }));
+        }
+      })).flat();
+    }
+
+    function compare(previousOrders, currentOrders, currentChecks) {
+      const currentById = new Map(currentOrders.map((o) => [o.id, o]));
+      const currentByKey = new Map();
+      for (const c of currentChecks) {
+        const key = c.ticker + "|" + c.exchange;
+        if (!currentByKey.has(key)) currentByKey.set(key, []);
+        currentByKey.get(key).push(c);
+      }
+      const completed = [], changes = [];
+      for (const old of previousOrders) {
+        const current = currentById.get(old.id);
+        if (current) {
+          if (current.status === "FILLED" || current.remaining <= 0) completed.push({ ...old, result: "已完成", currentRemaining: 0 });
+          else if (current.remaining < old.remaining) changes.push({ ...old, result: "部分成交，仍在挂", currentRemaining: current.remaining });
+          continue;
+        }
+        const same = currentByKey.get(old.ticker + "|" + old.exchange) || [];
+        if (same.length) {
+          const top = same.find((c) => c.position === 1);
+          const replacement = top || same[0];
+          changes.push({ ...old, result: top ? "旧订单被新顶部 BID 替代" : "旧订单消失，同材料仍有 BID", currentRemaining: replacement.remaining, replacement });
+        } else {
+          completed.push({ ...old, result: "已从挂单中消失（成交/撤单待确认）", currentRemaining: 0 });
+        }
+      }
+      return { completed, changes };
+    }
+
+    function rebidResults(previousChecks, currentChecks) {
+      const byKey = new Map();
+      for (const c of currentChecks) {
+        const key = c.ticker + "|" + c.exchange;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push(c);
+      }
+      return previousChecks.filter((c) => c.position > 1).map((old) => {
+        const same = byKey.get(old.ticker + "|" + old.exchange) || [];
+        const top = same.find((c) => c.position === 1);
+        const current = top || same[0] || null;
+        let result = "当前无同材料 BID";
+        if (top) result = "已到顶部";
+        else if (same.length && same.every((c) => c.position == null)) result = "盘口未找到";
+        else if (same.length) result = "仍在非顶部";
+        return { ...old, result, current };
+      });
+    }
+
+    function resultClass(text) {
+      if (text === "已到顶部" || text === "已完成" || text.includes("新顶部 BID 替代")) return "ok";
+      if (text.includes("非顶部") || text.includes("消失")) return "warn";
+      if (text.includes("部分成交")) return "partial";
+      return "missing";
+    }
+
+    function render() {
+      setStatus(state.user ? "FIO 已连接 · " + state.user : "未连接 FIO", state.user ? "ok" : "");
+      $("userLabel").textContent = state.user || "—";
+      $("syncLabel").textContent = state.lastSync ? stamp(state.lastSync) : "—";
+      $("snapshotLabel").textContent = state.previous?.savedAt ? stamp(state.previous.savedAt) : "第一次刷新";
+      $("completedCount").textContent = fmt(state.completed.length);
+      $("openCount").textContent = fmt(state.openBids.length);
+      $("notTopCount").textContent = fmt(state.checks.filter((x) => x.position > 1).length);
+      $("topCount").textContent = fmt(state.checks.filter((x) => x.position === 1).length);
+      $("rebidCount").textContent = fmt(state.rebidResults.filter((x) => x.result === "已到顶部").length);
+      $("rebidMeta").textContent = state.previous?.checks ? `上次记录 ${state.previous.checks.filter((x) => x.position > 1).length} 条非顶部 BID` : "需要两次刷新后才有对比";
+      renderRebid(); renderChanges(); renderChecks();
+    }
+
+    function renderRebid() {
+      $("rebidBody").innerHTML = state.rebidResults.map((row) => {
+        const c = row.current;
+        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td><span class="exchange">${esc(row.exchange)}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${c?.topBid == null ? "—" : price(c.topBid)}</td><td class="num">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
+      }).join("");
+      const empty = $("rebidEmpty");
+      empty.hidden = state.rebidResults.length > 0;
+      if (!state.previous?.checks) empty.textContent = "上一次快照没有记录盘口位置；本次刷新已开始记录，下一次刷新即可比较。";
+      else if (!state.rebidResults.length) empty.textContent = "上次快照没有非顶部 BID。";
+    }
+
+    function renderChanges() {
+      const rows = [...state.completed, ...state.changes];
+      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td><span class="exchange">${esc(row.exchange)}</span></td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${fmt(row.currentRemaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
+      const empty = $("changeEmpty");
+      empty.hidden = rows.length > 0;
+      if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
+      else if (!rows.length) empty.textContent = "上次快照之后没有检测到完成、消失或部分成交的挂单。";
+    }
+
+    function renderChecks() {
+      const rows = [...state.checks].sort((a, b) => {
+        const rank = (x) => x.position > 1 ? 0 : x.position == null ? 1 : 2;
+        return rank(a) - rank(b) || (a.ticker + a.exchange).localeCompare(b.ticker + b.exchange);
+      });
+      $("checkBody").innerHTML = rows.map((row) => {
+        const status = row.position === 1 ? "顶部" : row.position > 1 ? "非顶部" : "盘口未找到";
+        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td><span class="exchange">${esc(row.exchange)}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${row.topBid == null ? "—" : price(row.topBid)}</td><td class="num ${row.gap > 0 ? "negative" : row.gap === 0 ? "positive" : ""}">${row.gap == null ? "—" : price(row.gap)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
+      }).join("");
+      const empty = $("checkEmpty");
+      empty.hidden = rows.length > 0;
+      empty.textContent = state.openBids.length ? "盘口读取失败或没有可显示结果。" : "当前没有未完成 BID。";
+    }
+
+    function resetView() {
+      state.previous = null; state.orders = []; state.openBids = []; state.checks = []; state.completed = []; state.changes = []; state.rebidResults = []; state.user = ""; state.lastSync = null;
+      $("rebidBody").innerHTML = ""; $("changeBody").innerHTML = ""; $("checkBody").innerHTML = "";
+      $("rebidEmpty").hidden = false; $("changeEmpty").hidden = false; $("checkEmpty").hidden = false;
+      $("rebidEmpty").textContent = "尚未刷新 FIO。"; $("changeEmpty").textContent = "尚未刷新 FIO。"; $("checkEmpty").textContent = "尚未刷新 FIO。";
+      $("completedCount").textContent = "—"; $("openCount").textContent = "—"; $("notTopCount").textContent = "—"; $("topCount").textContent = "—"; $("rebidCount").textContent = "—";
+      $("userLabel").textContent = "—"; $("syncLabel").textContent = "—"; $("snapshotLabel").textContent = "—";
+      setStatus("未连接 FIO");
+    }
+
+    async function refresh() {
+      const key = storedKey();
+      if (!key) { toast("请先输入并保存 FIO REST Key", true); $("fioKey").focus(); return; }
+      busy(true);
+      try {
+        const auth = (await fio("/auth", key, false)).trim();
+        if (!auth) throw new Error("FIO 没有返回用户名");
+        state.user = auth;
+        state.lastSync = Date.now();
+        const payload = await fio(`/cxos/${encodeURIComponent(auth)}`, key);
+        state.orders = normalizeOrders(payload);
+        state.previous = loadSnapshot(auth);
+        state.openBids = state.orders.filter((o) => o.isOpen && o.side === "BUY");
+        state.checks = await checkBids(state.openBids);
+        const compared = compare(state.previous?.orders || [], state.orders, state.checks);
+        state.completed = compared.completed;
+        state.changes = compared.changes;
+        state.rebidResults = rebidResults(state.previous?.checks || [], state.checks);
+        render();
+        saveSnapshot(auth, state.orders, state.checks, state.lastSync);
+        toast(state.previous ? `巡检完成：${state.completed.length} 条完成/消失，${state.checks.filter((x) => x.position > 1).length} 条非顶 BID` : "已建立 BID 巡检基线，下一次刷新开始比较");
+      } catch (error) {
+        setStatus("读取失败", "error");
+        toast("FIO 读取失败：" + error.message, true);
+      } finally {
+        busy(false);
+      }
+    }
+
+    $("keyForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = $("fioKey").value.trim();
+      if (input) localStorage.setItem(KEY_STORAGE, input);
+      $("fioKey").value = "";
+      await refresh();
+    });
+    $("refreshBtn").addEventListener("click", refresh);
+    $("clearKeyBtn").addEventListener("click", () => {
+      localStorage.removeItem(KEY_STORAGE);
+      $("fioKey").value = "";
+      resetView();
+      toast("已清除浏览器中的 FIO Key");
+    });
+
+    if (storedKey()) refresh(); else resetView();
+  </script>
+</body>
+</html>
+
