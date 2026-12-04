@@ -8,17 +8,17 @@
   <title>PrUn BID 挂单巡检</title>
   <style>
     :root {
-      --bg: #080808;
-      --panel: #111111;
-      --panel-2: #171717;
-      --line: #303030;
-      --line-soft: #242424;
-      --text: #eee9df;
-      --muted: #9a958c;
-      --green: #83c69a;
-      --orange: #d8a34b;
-      --red: #db7777;
-      --blue: #83a9d8;
+      --bg: #0b0c0b;
+      --panel: #151715;
+      --panel-2: #1c1f1c;
+      --line: #383d38;
+      --line-soft: #292e29;
+      --text: #f5f0e6;
+      --muted: #b7b0a4;
+      --green: #86d6a5;
+      --orange: #f0a35e;
+      --red: #ef7b7b;
+      --blue: #8bb8eb;
       --font: "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", serif;
     }
     * { box-sizing: border-box; }
@@ -28,7 +28,8 @@
       min-height: 100vh;
       color: var(--text);
       background:
-        radial-gradient(circle at 85% 0%, rgba(216, 163, 75, 0.08), transparent 28rem),
+        radial-gradient(circle at 88% 0%, rgba(240, 163, 94, 0.10), transparent 30rem),
+        radial-gradient(circle at 4% 36%, rgba(134, 214, 165, 0.06), transparent 26rem),
         var(--bg);
       font-family: var(--font);
       font-size: 15px;
@@ -94,7 +95,13 @@
     tbody tr:hover { background: #161616; }
     .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ticker { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
-    .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; }
+    .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
+    .exchange.ex-ai1 { color: #ffb36d; background: rgba(240,163,94,0.14); border-color: rgba(240,163,94,0.38); }
+    .exchange.ex-ic1 { color: #89dfa8; background: rgba(134,214,165,0.13); border-color: rgba(134,214,165,0.34); }
+    .exchange.ex-nc1 { color: #efdc75; background: rgba(239,220,117,0.13); border-color: rgba(239,220,117,0.36); }
+    .exchange.ex-ci1 { color: #f08a8a; background: rgba(239,123,123,0.14); border-color: rgba(239,123,123,0.36); }
+    .exchange.ex-ci2 { color: #e7a2c8; background: rgba(231,162,200,0.13); border-color: rgba(231,162,200,0.34); }
+    .exchange.ex-nc2 { color: #d8bc80; background: rgba(216,188,128,0.13); border-color: rgba(216,188,128,0.34); }
     .side { display: inline-flex; padding: 0.17rem 0.35rem; border-radius: 3px; font-size: 10px; }
     .side.buy { color: var(--green); background: rgba(131,198,154,0.1); }
     .side.sell { color: var(--orange); background: rgba(216,163,75,0.1); }
@@ -208,6 +215,8 @@
     const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
     const fmt = (value) => new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(num(value));
     const price = (value) => new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(num(value));
+    const exchangeClass = (code) => ({ AI1: "ex-ai1", IC1: "ex-ic1", NC1: "ex-nc1", CI1: "ex-ci1", CI2: "ex-ci2", NC2: "ex-nc2" }[String(code || "").toUpperCase()] || "ex-unknown");
+    const exchangeChip = (code) => `<span class="exchange ${exchangeClass(code)}">${esc(code)}</span>`;
     const stamp = (value) => value ? new Date(value).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 
     function toast(text, error = false) {
@@ -407,7 +416,7 @@
     function renderRebid() {
       $("rebidBody").innerHTML = state.rebidResults.map((row) => {
         const c = row.current;
-        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td><span class="exchange">${esc(row.exchange)}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${c?.topBid == null ? "—" : price(c.topBid)}</td><td class="num">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${c?.topBid == null ? "—" : price(c.topBid)}</td><td class="num">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = state.rebidResults.length > 0;
@@ -417,7 +426,7 @@
 
     function renderChanges() {
       const rows = [...state.completed, ...state.changes];
-      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td><span class="exchange">${esc(row.exchange)}</span></td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${fmt(row.currentRemaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
+      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${fmt(row.currentRemaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
       const empty = $("changeEmpty");
       empty.hidden = rows.length > 0;
       if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
@@ -431,7 +440,7 @@
       });
       $("checkBody").innerHTML = rows.map((row) => {
         const status = row.position === 1 ? "顶部" : row.position > 1 ? "非顶部" : "盘口未找到";
-        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td><span class="exchange">${esc(row.exchange)}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${row.topBid == null ? "—" : price(row.topBid)}</td><td class="num ${row.gap > 0 ? "negative" : row.gap === 0 ? "positive" : ""}">${row.gap == null ? "—" : price(row.gap)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${row.topBid == null ? "—" : price(row.topBid)}</td><td class="num ${row.gap > 0 ? "negative" : row.gap === 0 ? "positive" : ""}">${row.gap == null ? "—" : price(row.gap)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
@@ -496,4 +505,8 @@
   </script>
 </body>
 </html>
+
+
+
+
 
