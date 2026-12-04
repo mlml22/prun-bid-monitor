@@ -87,6 +87,14 @@
     .section-head h2 { margin: 0; font-size: 1.35rem; font-weight: 400; }
     .section-head span { color: var(--muted); font-size: 12px; }
     .section-head__side { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem 0.7rem; }
+    .cx-inline {
+      display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem;
+      padding: 0.28rem 0.5rem; background: #141714; border: 1px solid var(--line); border-radius: 4px;
+    }
+    .cx-choice { display: inline-flex; align-items: center; gap: 0.32rem; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+    .cx-choice:hover { color: var(--text); }
+    .cx-choice input { width: 0.95rem; height: 0.95rem; margin: 0; accent-color: var(--orange); }
+    .cx-choice--all { padding-right: 0.55rem; border-right: 1px solid var(--line); }
     .table-card { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -127,8 +135,7 @@
       color: var(--text); background: #1b1e1b; border: 1px solid #5a605a; border-radius: 4px;
       font-size: 12px; white-space: nowrap; cursor: pointer;
     }
-    .filter-trigger:hover, .filter-menu[open] .filter-trigger,
-    .filter-menu[open] .filter-trigger { border-color: var(--orange); background: #252925; }
+    .filter-trigger:hover, .filter-menu[open] .filter-trigger { border-color: var(--orange); background: #252925; }
     .filter-trigger::after { content: "▾"; color: var(--muted); font-size: 11px; }
     .filter-popover {
       position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 20;
@@ -168,6 +175,7 @@
       .stats { grid-template-columns: repeat(2, 1fr); }
       .section-head { align-items: flex-start; flex-direction: column; gap: 0.5rem; }
       .section-head__side { align-items: flex-start; justify-content: flex-start; }
+      .cx-inline { justify-content: flex-start; }
       .filter-popover { left: 0; right: auto; }
       .key-form { align-items: stretch; }
       .key-form .btn { flex: 1 1 120px; }
@@ -228,7 +236,7 @@
               <div class="filter-popover__head">
                 <div>
                   <strong>隐藏材料</strong>
-                  <span>勾选后只隐藏本表中的对应材料</span>
+                  <span>勾选后只隐藏本表中的对应材料；跨 CX 时按材料.CX 区分</span>
                 </div>
                 <button class="filter-link" type="button" id="clearMaterialFilters">清空</button>
               </div>
@@ -258,20 +266,7 @@
         <h2>当前未完成 BID 的盘口位置</h2>
         <div class="section-head__side">
           <span>FIO 买盘第一条视为最上面</span>
-          <details class="filter-menu" id="cxFilter">
-            <summary class="filter-trigger" id="cxFilterSummary">全部 CX</summary>
-            <div class="filter-popover">
-              <div class="filter-popover__head">
-                <div>
-                  <strong>交易所筛选</strong>
-                  <span>可单选，也可多选</span>
-                </div>
-                <button class="filter-link" type="button" id="cxSelectAll">全部 CX</button>
-              </div>
-              <div class="filter-options" id="cxOptions"></div>
-              <p class="filter-hint">未勾选任何交易所时自动恢复全部 CX。</p>
-            </div>
-          </details>
+          <div class="cx-inline" id="cxOptions" aria-label="交易所筛选"></div>
         </div>
       </div>
       <div class="table-card">
@@ -288,10 +283,10 @@
     const KEY_STORAGE = "prun-bid-monitor:key";
     const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
     const EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:exchange-filter:v1";
-    const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v1";
+    const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v2";
     const FIO_BASE = "https://rest.fnar.net";
     const APP_HEADER = "prun-bid-monitor-v1";
-    const EXCHANGES = ["AI1", "CI1", "IC1", "NC1"];
+    const EXCHANGES = ["AI1", "IC1", "NC1", "CI1"];
     const state = {
       previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [],
       user: "", lastSync: null, exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist())
@@ -331,11 +326,11 @@
 
     function loadExchangeFilter() {
       try {
-        const values = JSON.parse(localStorage.getItem(EXCHANGE_FILTER_STORAGE) || "null");
-        const selected = Array.isArray(values)
-          ? values.map((value) => String(value).toUpperCase()).filter((value) => EXCHANGES.includes(value))
-          : [];
-        return selected.length ? selected : [...EXCHANGES];
+        const raw = localStorage.getItem(EXCHANGE_FILTER_STORAGE);
+        if (raw === null) return [...EXCHANGES];
+        const values = JSON.parse(raw);
+        if (!Array.isArray(values)) return [...EXCHANGES];
+        return [...new Set(values.map((value) => String(value).toUpperCase()).filter((value) => EXCHANGES.includes(value)))];
       } catch { return [...EXCHANGES]; }
     }
 
@@ -527,36 +522,92 @@
     }
 
     function renderFilters() {
-      const selected = EXCHANGES.filter((exchange) => state.exchangeFilter.has(exchange));
-      $("cxFilterSummary").textContent = selected.length === EXCHANGES.length ? "全部 CX" : selected.join("、");
-      $("cxOptions").innerHTML = EXCHANGES.map((exchange) => `
-        <div class="filter-option">
-          <label><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>
-          <button class="filter-only" type="button" data-only-exchange="${exchange}">仅此</button>
-        </div>`).join("");
+      const allSelected = EXCHANGES.every((exchange) => state.exchangeFilter.has(exchange));
+      $("cxOptions").innerHTML = `
+        <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${allSelected ? "checked" : ""}>全部 CX</label>
+        ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
       renderMaterialFilter();
     }
 
+    function tickerExchangeMap(rows = state.rebidResults) {
+      const map = new Map();
+      for (const row of rows) {
+        const ticker = String(row.ticker || "").toUpperCase();
+        const exchange = String(row.exchange || "").toUpperCase();
+        if (!ticker) continue;
+        if (!map.has(ticker)) map.set(ticker, new Set());
+        map.get(ticker).add(exchange);
+      }
+      return map;
+    }
+
+    function materialFilterKey(row, byTicker = tickerExchangeMap()) {
+      const ticker = String(row.ticker || "").toUpperCase();
+      const exchange = String(row.exchange || "").toUpperCase();
+      return (byTicker.get(ticker)?.size || 0) > 1 ? `${ticker}.${exchange}` : ticker;
+    }
+
+    function isMaterialBlacklisted(row, byTicker = tickerExchangeMap()) {
+      const ticker = String(row.ticker || "").toUpperCase();
+      const exchange = String(row.exchange || "").toUpperCase();
+      return state.materialBlacklist.has(ticker) || state.materialBlacklist.has(`${ticker}.${exchange}`) || state.materialBlacklist.has(materialFilterKey(row, byTicker));
+    }
+
     function renderMaterialFilter() {
-      const tickers = [...new Set(state.rebidResults.map((row) => String(row.ticker || "").toUpperCase()).filter(Boolean))].sort();
+      const byTicker = tickerExchangeMap();
+      const exchangeOrder = new Map([...EXCHANGES, "CI2", "NC2"].map((exchange, index) => [exchange, index]));
+      const options = [];
+      let normalizedBlacklist = false;
+      for (const [ticker, exchanges] of byTicker.entries()) {
+        const sortedExchanges = [...exchanges].sort((a, b) => (exchangeOrder.get(a) ?? 99) - (exchangeOrder.get(b) ?? 99) || a.localeCompare(b));
+        if (sortedExchanges.length > 1) {
+          if (state.materialBlacklist.has(ticker)) {
+            state.materialBlacklist.delete(ticker);
+            for (const exchange of sortedExchanges) state.materialBlacklist.add(`${ticker}.${exchange}`);
+            normalizedBlacklist = true;
+          }
+          for (const exchange of sortedExchanges) {
+            options.push({
+              key: `${ticker}.${exchange}`,
+              label: `${ticker}.${exchange}`,
+              count: state.rebidResults.filter((row) => String(row.ticker || "").toUpperCase() === ticker && String(row.exchange || "").toUpperCase() === exchange).length
+            });
+          }
+        } else {
+          const exchange = sortedExchanges[0];
+          const specificKeys = [...state.materialBlacklist].filter((key) => key.startsWith(ticker + ".") && key.endsWith("." + exchange));
+          if (specificKeys.length) {
+            for (const key of specificKeys) state.materialBlacklist.delete(key);
+            state.materialBlacklist.add(ticker);
+            normalizedBlacklist = true;
+          }
+          options.push({
+            key: ticker,
+            label: ticker,
+            count: state.rebidResults.filter((row) => String(row.ticker || "").toUpperCase() === ticker).length
+          });
+        }
+      }
+      if (normalizedBlacklist) saveMaterialBlacklist();
+      options.sort((a, b) => a.label.localeCompare(b.label));
       const query = String($("materialSearch").value || "").trim().toUpperCase();
-      const visible = query ? tickers.filter((ticker) => ticker.includes(query)) : tickers;
-      const hiddenRows = state.rebidResults.filter((row) => state.materialBlacklist.has(String(row.ticker || "").toUpperCase())).length;
+      const visible = query ? options.filter((option) => option.label.includes(query)) : options;
+      const hiddenRows = state.rebidResults.filter((row) => isMaterialBlacklisted(row, byTicker)).length;
       $("materialFilterSummary").textContent = state.materialBlacklist.size ? `材料黑名单 (${state.materialBlacklist.size})` : "材料黑名单";
-      $("materialFilterMeta").textContent = tickers.length
-        ? `当前结果 ${tickers.length} 种材料 · 已隐藏 ${hiddenRows} 行`
+      $("materialFilterMeta").textContent = options.length
+        ? `当前结果 ${options.length} 个筛选项 · 已隐藏 ${hiddenRows} 行`
         : "刷新后显示当前结果中的材料";
-      $("materialOptions").innerHTML = visible.length ? visible.map((ticker) => {
-        const count = state.rebidResults.filter((row) => String(row.ticker || "").toUpperCase() === ticker).length;
+      $("materialOptions").innerHTML = visible.length ? visible.map((option) => {
         return `<label class="filter-option">
-          <span><input type="checkbox" data-material="${esc(ticker)}" ${state.materialBlacklist.has(ticker) ? "checked" : ""}> <span class="filter-option__ticker">${esc(ticker)}</span></span>
-          <span class="filter-option__count">${count} 行</span>
+          <span><input type="checkbox" data-material-token="${esc(option.key)}" ${state.materialBlacklist.has(option.key) ? "checked" : ""}> <span class="filter-option__ticker">${esc(option.label)}</span></span>
+          <span class="filter-option__count">${option.count} 行</span>
         </label>`;
-      }).join("") : `<div class="filter-options__empty">${tickers.length ? "没有匹配的材料" : "暂无材料"}</div>`;
+      }).join("") : `<div class="filter-options__empty">${options.length ? "没有匹配的材料" : "暂无材料"}</div>`;
     }
 
     function renderRebid() {
-      const rows = state.rebidResults.filter((row) => !state.materialBlacklist.has(String(row.ticker || "").toUpperCase()));
+      const byTicker = tickerExchangeMap();
+      const rows = state.rebidResults.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
         return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${c?.topBid == null ? "—" : price(c.topBid)}</td><td class="num">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
@@ -590,7 +641,8 @@
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
-      if (!state.openBids.length) empty.textContent = "当前没有未完成 BID。";
+      if (!state.exchangeFilter.size) empty.textContent = "未选择任何交易所，因此不显示 BID。";
+      else if (!state.openBids.length) empty.textContent = "当前没有未完成 BID。";
       else if (!state.checks.length) empty.textContent = "盘口读取失败或没有可显示结果。";
       else if (!rows.length) empty.textContent = "当前交易所筛选下没有未完成 BID。";
       else empty.textContent = "当前没有可显示的未完成 BID。";
@@ -651,43 +703,30 @@
       toast("已清除浏览器中的 FIO Key");
     });
 
-    $("cxSelectAll").addEventListener("click", () => {
-      state.exchangeFilter = new Set(EXCHANGES);
-      saveExchangeFilter();
-      renderFilters();
-      renderChecks();
-    });
-
     $("cxOptions").addEventListener("change", (event) => {
       const input = event.target.closest("input[data-exchange]");
       if (!input) return;
       const exchange = input.dataset.exchange;
-      if (input.checked) state.exchangeFilter.add(exchange);
-      else state.exchangeFilter.delete(exchange);
-      if (!state.exchangeFilter.size) {
-        state.exchangeFilter = new Set(EXCHANGES);
-        toast("至少保留一个交易所，已恢复全部 CX");
+      if (exchange === "ALL") {
+        state.exchangeFilter = input.checked ? new Set(EXCHANGES) : new Set();
+      } else if (state.exchangeFilter.size === EXCHANGES.length) {
+        state.exchangeFilter = new Set([exchange]);
+      } else if (input.checked) {
+        state.exchangeFilter.add(exchange);
+      } else {
+        state.exchangeFilter.delete(exchange);
       }
       saveExchangeFilter();
       renderFilters();
       renderChecks();
     });
 
-    $("cxOptions").addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-only-exchange]");
-      if (!button) return;
-      state.exchangeFilter = new Set([button.dataset.onlyExchange]);
-      saveExchangeFilter();
-      renderFilters();
-      renderChecks();
-    });
-
     $("materialOptions").addEventListener("change", (event) => {
-      const input = event.target.closest("input[data-material]");
+      const input = event.target.closest("input[data-material-token]");
       if (!input) return;
-      const ticker = input.dataset.material.toUpperCase();
-      if (input.checked) state.materialBlacklist.add(ticker);
-      else state.materialBlacklist.delete(ticker);
+      const token = input.dataset.materialToken.toUpperCase();
+      if (input.checked) state.materialBlacklist.add(token);
+      else state.materialBlacklist.delete(token);
       saveMaterialBlacklist();
       renderMaterialFilter();
       renderRebid();
@@ -700,13 +739,6 @@
       renderMaterialFilter();
       renderRebid();
       toast("已清空材料黑名单");
-    });
-
-    $("cxFilter").addEventListener("toggle", () => {
-      if ($("cxFilter").open) $("materialFilter").open = false;
-    });
-    $("materialFilter").addEventListener("toggle", () => {
-      if ($("materialFilter").open) $("cxFilter").open = false;
     });
 
     if (storedKey()) refresh(); else resetView();
