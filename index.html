@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080808">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23080808%27/%3E%3Cpath d=%27M18 18h28v6H26v8h16v6H26v14h-8V18Z%27 fill=%27%23eee9df%27/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#16181d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%2316181d%27/%3E%3Cpath d=%27M18 18h28v6H26v8h16v6H26v14h-8V18Z%27 fill=%27%23e2e2e2%27/%3E%3C/svg%3E">
   <title>PrUn BID 挂单巡检</title>
   <style>
     :root {
-      --bg: #0b0c0b;
-      --panel: #151715;
-      --panel-2: #1c1f1c;
-      --line: #383d38;
-      --line-soft: #292e29;
-      --text: #f5f0e6;
-      --muted: #b7b0a4;
+      --bg: #16181d;
+      --panel: #1e2128;
+      --panel-2: #23262e;
+      --line: #333333;
+      --line-soft: #2b2f38;
+      --text: #e2e2e2;
+      --muted: #9db4d0;
       --green: #86d6a5;
       --orange: #f0a35e;
       --red: #ef7b7b;
       --blue: #8bb8eb;
-      --font: "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", serif;
+      --font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     }
     * { box-sizing: border-box; }
     html { color-scheme: dark; }
@@ -27,15 +27,12 @@
       margin: 0;
       min-height: 100vh;
       color: var(--text);
-      background:
-        radial-gradient(circle at 88% 0%, rgba(240, 163, 94, 0.10), transparent 30rem),
-        radial-gradient(circle at 4% 36%, rgba(134, 214, 165, 0.06), transparent 26rem),
-        var(--bg);
+      background: var(--bg);
       font-family: var(--font);
-      font-size: 15px;
-      line-height: 1.6;
+      font-size: 16px;
+      line-height: 1.5;
     }
-    button, input { font: inherit; }
+    button, input { font: 13px Arial, sans-serif; }
     button { cursor: pointer; }
     .wrap { width: min(calc(100% - 2.5rem), 1280px); margin-inline: auto; }
     .topbar {
@@ -43,7 +40,7 @@
       padding: 2.2rem 0 1.5rem; border-bottom: 1px solid var(--line);
     }
     .kicker { margin: 0 0 0.45rem; color: var(--muted); font-size: 12px; letter-spacing: 0.12em; }
-    h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 4rem); font-weight: 400; line-height: 1.1; letter-spacing: 0.01em; }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; letter-spacing: 0; }
     .subtitle { max-width: 44rem; margin: 0.85rem 0 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
     .status {
       flex: 0 0 auto; padding: 0.4rem 0.7rem; color: var(--muted);
@@ -56,23 +53,23 @@
       border: 1px solid var(--line); border-radius: 8px;
     }
     .key-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.8rem; }
-    .key-panel__head h2 { margin: 0; font-size: 1.25rem; font-weight: 400; }
+    .key-panel__head h2 { margin: 0; font-size: 18px; font-weight: 700; }
     .key-panel__head p { margin: 0.3rem 0 0; color: var(--muted); font-size: 12px; }
     .key-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.55rem; }
     .key-field { display: flex; min-width: min(100%, 360px); flex: 1 1 320px; flex-direction: column; gap: 0.3rem; }
     .key-field label { color: var(--muted); font-size: 12px; }
     .key-field input {
       width: 100%; min-height: 2.45rem; padding: 0.5rem 0.7rem; color: var(--text);
-      background: #0b0b0b; border: 1px solid var(--line); border-radius: 4px; outline: 0;
+      background: #23262e; border: 1px solid #444444; border-radius: 4px; outline: 0;
     }
     .key-field input:focus { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(216,163,75,0.1); }
     .btn {
       min-height: 2.45rem; padding: 0.5rem 0.85rem; color: var(--text);
-      background: #1d1d1d; border: 1px solid var(--line); border-radius: 4px; font-size: 13px;
+      background: #23262e; border: 1px solid #444444; border-radius: 4px; font-size: 13px;
     }
-    .btn:hover { border-color: #686868; background: #272727; }
-    .btn.primary { color: #111; background: var(--text); border-color: var(--text); }
-    .btn.primary:hover { background: #fff; }
+    .btn:hover { border-color: #5c6472; background: #2c3140; }
+    .btn.primary { color: #ffffff; background: #2c3140; border-color: #444444; }
+    .btn.primary:hover { background: #394050; }
     .btn.danger { color: var(--red); }
     .btn:disabled { cursor: wait; opacity: 0.55; }
     .key-meta { display: flex; flex-wrap: wrap; gap: 0.7rem 1.2rem; margin-top: 0.75rem; color: var(--muted); font-size: 12px; }
@@ -84,12 +81,12 @@
     .stat-hint { margin-top: 0.45rem; color: var(--muted); font-size: 11px; }
     .section { margin-top: 1.6rem; }
     .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
-    .section-head h2 { margin: 0; font-size: 1.35rem; font-weight: 400; }
+    .section-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
     .section-head span { color: var(--muted); font-size: 12px; }
     .section-head__side { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem 0.7rem; }
     .cx-inline {
       display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem;
-      padding: 0.28rem 0.5rem; background: #141714; border: 1px solid var(--line); border-radius: 4px;
+      padding: 0.28rem 0.5rem; background: #23262e; border: 1px solid #444444; border-radius: 4px;
     }
     .cx-choice { display: inline-flex; align-items: center; gap: 0.32rem; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
     .cx-choice:hover { color: var(--text); }
@@ -98,10 +95,10 @@
     .table-card { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { padding: 0.58rem 0.65rem; color: var(--muted); background: #151515; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; text-align: left; white-space: nowrap; }
+    th { padding: 0.58rem 0.65rem; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 400; text-align: left; white-space: nowrap; }
     td { padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
     tbody tr:last-child td { border-bottom: 0; }
-    tbody tr:hover { background: #161616; }
+    tbody tr:hover { background: #23262e; }
     .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ticker { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
     .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
@@ -132,15 +129,15 @@
     .filter-trigger {
       display: inline-flex; align-items: center; justify-content: space-between; gap: 0.55rem;
       min-height: 2rem; min-width: 8.5rem; padding: 0.32rem 0.65rem;
-      color: var(--text); background: #1b1e1b; border: 1px solid #5a605a; border-radius: 4px;
+      color: var(--text); background: #23262e; border: 1px solid #444444; border-radius: 4px;
       font-size: 12px; white-space: nowrap; cursor: pointer;
     }
-    .filter-trigger:hover, .filter-menu[open] .filter-trigger { border-color: var(--orange); background: #252925; }
+    .filter-trigger:hover, .filter-menu[open] .filter-trigger { border-color: var(--orange); background: #2c3140; }
     .filter-trigger::after { content: "▾"; color: var(--muted); font-size: 11px; }
     .filter-popover {
       position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 20;
       width: min(21rem, calc(100vw - 2rem)); padding: 0.8rem;
-      color: var(--text); background: #202320; border: 1px solid #5a605a; border-radius: 6px;
+      color: var(--text); background: var(--panel); border: 1px solid #444444; border-radius: 6px;
       box-shadow: 0 14px 34px rgba(0,0,0,0.62);
     }
     .filter-popover__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.55rem; }
@@ -150,12 +147,12 @@
     .filter-link:hover { color: var(--text); text-decoration: underline; }
     .filter-search {
       width: 100%; min-height: 2rem; padding: 0.35rem 0.5rem; color: var(--text);
-      background: #0c0d0c; border: 1px solid var(--line); border-radius: 4px; outline: 0; font-size: 12px;
+      background: #23262e; border: 1px solid #444444; border-radius: 4px; outline: 0; font-size: 13px;
     }
     .filter-search:focus { border-color: var(--orange); }
     .filter-options { display: grid; gap: 0.22rem; max-height: 14rem; margin-top: 0.5rem; overflow-y: auto; }
     .filter-option { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2rem; padding: 0.22rem 0.35rem; border-radius: 3px; }
-    .filter-option:hover { background: #282c28; }
+    .filter-option:hover { background: #2c3140; }
     .filter-option label { display: flex; align-items: center; gap: 0.45rem; min-width: 0; color: var(--text); cursor: pointer; font-size: 12px; }
     .filter-option input { flex: 0 0 auto; width: 0.95rem; height: 0.95rem; accent-color: var(--orange); }
     .filter-option__ticker { font-weight: 700; letter-spacing: 0.03em; }
@@ -165,7 +162,7 @@
     .filter-hint { margin: 0.55rem 0 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
     .filter-options__empty { padding: 0.8rem 0.35rem; color: var(--muted); text-align: center; font-size: 11px; }
     .footer { margin-top: 2rem; padding: 1rem 0 1.5rem; color: var(--muted); border-top: 1px solid var(--line); font-size: 11px; }
-    .toast { position: fixed; right: 1rem; bottom: 1rem; max-width: min(420px, calc(100% - 2rem)); padding: 0.7rem 0.85rem; color: var(--text); background: #202020; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; opacity: 0; pointer-events: none; transform: translateY(0.4rem); transition: 160ms ease; }
+    .toast { position: fixed; right: 1rem; bottom: 1rem; max-width: min(420px, calc(100% - 2rem)); padding: 0.7rem 0.85rem; color: var(--text); background: var(--panel); border: 1px solid #444444; border-radius: 5px; font-size: 12px; opacity: 0; pointer-events: none; transform: translateY(0.4rem); transition: 160ms ease; }
     .toast.visible { opacity: 1; transform: translateY(0); }
     .toast.error { color: var(--red); border-color: rgba(219,119,119,0.35); }
     @media (max-width: 1100px) { .stats { grid-template-columns: repeat(3, 1fr); } }
@@ -254,7 +251,13 @@
     </section>
 
     <section class="section">
-      <div class="section-head"><h2>上次刷新后的挂单变化</h2><span>完成 / 消失 / 部分成交</span></div>
+      <div class="section-head">
+        <h2>上次刷新后的挂单变化</h2>
+        <div class="section-head__side">
+          <span>完成 / 消失 / 部分成交</span>
+          <div class="cx-inline" id="changeSideOptions" aria-label="订单变化筛选"></div>
+        </div>
+      </div>
       <div class="table-card">
         <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num">上次剩余</th><th class="num">本次剩余</th><th class="num">限价</th><th>当前订单</th></tr></thead><tbody id="changeBody"></tbody></table></div>
         <div class="empty" id="changeEmpty">第一次刷新只建立基线，不会产生对比结果。</div>
@@ -270,13 +273,13 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num">剩余数量</th><th class="num">我的 BID</th><th class="num">最高 BID</th><th class="num">价差</th><th class="num">队列位置</th><th>订单</th></tr></thead><tbody id="checkBody"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num">剩余数量</th><th class="num">我的 BID</th><th class="num">最高 BID</th><th class="num">ASK-BID 价差</th><th class="num">队列位置</th><th>订单</th></tr></thead><tbody id="checkBody"></tbody></table></div>
         <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
       </div>
     </section>
 
-    <p class="note"><strong>口径：</strong>“最上面”指 FIO <code>/exchange/{ticker}.{exchange}</code> 返回的 BuyingOrders 第一条。若同价，时间更早的订单优先。旧订单取消重挂后会按“材料 + 交易所”重新匹配；第一次找不到订单时会等待 2 秒重试一次。</p>
-    <footer class="footer">PRUN BID 巡检 · FIO READ ONLY · LOCAL SNAPSHOT · 宋体黑底版</footer>
+    <p class="note"><strong>口径：</strong>“最上面”指 FIO <code>/exchange/{ticker}.{exchange}</code> 返回的 BuyingOrders 第一条，ASK-BID 价差取同一交易所当前最优卖价减最优买价。新订单先进行短时盘口同步；若仍无法匹配 OrderId，会用公司订单接口确认材料、交易所和价格，但同价订单的精确队列位置可能待确认。</p>
+    <footer class="footer">PRUN BID 巡检 · FIO READ ONLY · LOCAL SNAPSHOT · DARK MARKET UI</footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script>
@@ -284,12 +287,20 @@
     const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
     const EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:exchange-filter:v1";
     const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v2";
+    const CHANGE_SIDE_FILTER_STORAGE = "prun-bid-monitor:change-side-filter:v1";
     const FIO_BASE = "https://rest.fnar.net";
     const APP_HEADER = "prun-bid-monitor-v1";
     const EXCHANGES = ["AI1", "IC1", "NC1", "CI1"];
+    const CHANGE_SIDES = [
+      { value: "ALL", label: "全部订单变化" },
+      { value: "BUY", label: "只看 BID 变化" },
+      { value: "SELL", label: "只看 ASK 变化" }
+    ];
+    const CHECK_RETRY_OFFSETS = [0, 1000, 3000, 6000, 10000, 15000];
     const state = {
       previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [],
-      user: "", lastSync: null, exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist())
+      user: "", companyCode: "", lastSync: null,
+      exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist()), changeSideFilter: loadChangeSideFilter()
     };
 
     const $ = (id) => document.getElementById(id);
@@ -341,12 +352,23 @@
       } catch { return []; }
     }
 
+    function loadChangeSideFilter() {
+      try {
+        const value = String(localStorage.getItem(CHANGE_SIDE_FILTER_STORAGE) || "ALL").toUpperCase();
+        return CHANGE_SIDES.some((side) => side.value === value) ? value : "ALL";
+      } catch { return "ALL"; }
+    }
+
     function saveExchangeFilter() {
       try { localStorage.setItem(EXCHANGE_FILTER_STORAGE, JSON.stringify([...state.exchangeFilter])); } catch { /* ignore storage errors */ }
     }
 
     function saveMaterialBlacklist() {
       try { localStorage.setItem(MATERIAL_BLACKLIST_STORAGE, JSON.stringify([...state.materialBlacklist])); } catch { /* ignore storage errors */ }
+    }
+
+    function saveChangeSideFilter() {
+      try { localStorage.setItem(CHANGE_SIDE_FILTER_STORAGE, state.changeSideFilter); } catch { /* ignore storage errors */ }
     }
 
     function loadSnapshot(user) {
@@ -365,7 +387,8 @@
         })),
         checks: checks.map((c) => ({
           id: c.id, ticker: c.ticker, exchange: c.exchange, side: c.side, remaining: c.remaining,
-          limit: c.limit, currency: c.currency, position: c.position, topBid: c.topBid, gap: c.gap
+          limit: c.limit, currency: c.currency, position: c.position, topBid: c.topBid, topAsk: c.topAsk,
+          spread: c.spread, gap: c.gap, companyOrderPresent: c.companyOrderPresent, isNewOrder: c.isNewOrder
         }))
       };
       try { localStorage.setItem(snapshotKey(user), JSON.stringify(payload)); } catch { /* ignore storage errors */ }
@@ -411,6 +434,51 @@
       return response.json();
     }
 
+    async function fioPublic(path) {
+      const response = await fetch(FIO_BASE + path, { cache: "no-store" });
+      if (!response.ok) throw new Error(`FIO HTTP ${response.status}`);
+      if (response.status === 204) return [];
+      const text = await response.text();
+      if (!text) return [];
+      try { return JSON.parse(text); } catch { throw new Error("FIO 返回的不是有效 JSON"); }
+    }
+
+    async function resolveCompanyCode(key, user) {
+      try {
+        const data = await fio(`/user/${encodeURIComponent(user)}`, key);
+        const code = data?.CompanyCode ?? data?.Company?.CompanyCode ?? data?.companyCode;
+        if (code) return String(code).toUpperCase();
+      } catch { /* fall through */ }
+      const fallback = String(user || "").toUpperCase();
+      return /^[A-Z0-9]{1,4}$/.test(fallback) ? fallback : "";
+    }
+
+    async function fetchCompanyOrders(companyCode) {
+      const data = await fioPublic(`/exchange/orders/${encodeURIComponent(companyCode)}`);
+      return Array.isArray(data) ? data : Array.isArray(data?.Orders) ? data.Orders : [];
+    }
+
+    function companyHasMatchingBid(companyOrders, check) {
+      const key = `${String(check.ticker || "").toUpperCase()}.${String(check.exchange || "").toUpperCase()}`;
+      return companyOrders.some((entry) => {
+        if (String(entry.Ticker || "").toUpperCase() !== key) return false;
+        const buys = Array.isArray(entry.Buys) ? entry.Buys : [];
+        return buys.some((buy) => Math.abs(num(buy.Cost) - num(check.limit)) < 0.0001 && num(buy.Count) > 0);
+      });
+    }
+
+    async function applyCompanyFallback(checks, companyCode) {
+      if (!companyCode || !checks.some((check) => check.position == null)) return checks;
+      try {
+        const companyOrders = await fetchCompanyOrders(companyCode);
+        return checks.map((check) => check.position != null
+          ? check
+          : { ...check, companyOrderPresent: companyHasMatchingBid(companyOrders, check) });
+      } catch {
+        return checks;
+      }
+    }
+
     async function mapLimit(items, limit, fn) {
       const out = new Array(items.length); let next = 0;
       async function worker() {
@@ -427,29 +495,61 @@
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(order);
       }
-      return (await mapLimit([...groups.entries()], 4, async ([key, group]) => {
-        const [ticker, exchange] = key.split("|");
-        const build = (book) => {
-          const bids = Array.isArray(book?.BuyingOrders) ? book.BuyingOrders : [];
-          const top = bids[0];
-          return group.map((order) => {
-            const at = bids.findIndex((x) => String(x.OrderId) === String(order.id));
-            const position = at >= 0 ? at + 1 : null;
-            const topBid = top ? num(top.ItemCost) : null;
-            return { ...order, position, topBid, gap: topBid == null ? null : topBid - order.limit, isTop: position === 1 };
-          });
-        };
-        try {
-          let checks = build(await fetchBook(ticker, exchange));
-          if (checks.some((x) => x.position == null)) {
-            await new Promise((r) => setTimeout(r, 2000));
-            try { checks = build(await fetchBook(ticker, exchange)); } catch { /* keep first read */ }
+      if (!groups.size) return [];
+
+      const build = (book, group) => {
+        const bids = (Array.isArray(book?.BuyingOrders) ? [...book.BuyingOrders] : [])
+          .sort((a, b) => num(b.ItemCost) - num(a.ItemCost));
+        const asks = (Array.isArray(book?.SellingOrders) ? [...book.SellingOrders] : [])
+          .sort((a, b) => num(a.ItemCost) - num(b.ItemCost));
+        const topBidOrder = bids[0];
+        const topAskOrder = asks[0];
+        const topBid = topBidOrder ? num(topBidOrder.ItemCost) : null;
+        const topAsk = topAskOrder ? num(topAskOrder.ItemCost) : null;
+        return group.map((order) => {
+          const at = bids.findIndex((x) => String(x.OrderId) === String(order.id));
+          const position = at >= 0 ? at + 1 : null;
+          return {
+            ...order,
+            position,
+            topBid,
+            topAsk,
+            spread: topBid == null || topAsk == null ? null : topAsk - topBid,
+            gap: topBid == null ? null : topBid - order.limit,
+            isTop: position === 1,
+            companyOrderPresent: false
+          };
+        });
+      };
+
+      const latest = new Map();
+      const pending = new Set(groups.keys());
+      const startedAt = Date.now();
+      for (const offset of CHECK_RETRY_OFFSETS) {
+        if (!pending.size) break;
+        const wait = offset - (Date.now() - startedAt);
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        const results = await mapLimit([...pending].map((key) => [key, groups.get(key)]), 4, async ([key, group]) => {
+          const [ticker, exchange] = key.split("|");
+          try {
+            return { key, checks: build(await fetchBook(ticker, exchange), group) };
+          } catch (error) {
+            return {
+              key,
+              checks: group.map((order) => ({
+                ...order, position: null, topBid: null, topAsk: null, spread: null, gap: null,
+                isTop: false, companyOrderPresent: false, bookError: error.message
+              }))
+            };
           }
-          return checks;
-        } catch (error) {
-          return group.map((order) => ({ ...order, position: null, topBid: null, gap: null, isTop: false, bookError: error.message }));
+        });
+        for (const result of results) {
+          latest.set(result.key, result.checks);
+          if (result.checks.some((check) => check.position == null)) pending.add(result.key);
+          else pending.delete(result.key);
         }
-      })).flat();
+      }
+      return [...latest.values()].flat();
     }
 
     function compare(previousOrders, currentOrders, currentChecks) {
@@ -493,7 +593,8 @@
         const current = top || same[0] || null;
         let result = "当前无同材料 BID";
         if (top) result = "已到顶部";
-        else if (same.length && same.every((c) => c.position == null)) result = "盘口未找到";
+        else if (same.length && same.every((c) => c.position == null) && same.some((c) => c.companyOrderPresent)) result = "已同步，位置待确认";
+        else if (same.length && same.every((c) => c.position == null)) result = "盘口暂未同步";
         else if (same.length) result = "仍在非顶部";
         return { ...old, result, current };
       });
@@ -501,7 +602,9 @@
 
     function resultClass(text) {
       if (text === "已到顶部" || text === "已完成" || text.includes("新顶部 BID 替代")) return "ok";
+      if (text.includes("已同步") || text.includes("同步中") || text.includes("新挂单")) return "partial";
       if (text.includes("非顶部") || text.includes("消失")) return "warn";
+      if (text.includes("暂未同步")) return "warn";
       if (text.includes("部分成交")) return "partial";
       return "missing";
     }
@@ -526,6 +629,8 @@
       $("cxOptions").innerHTML = `
         <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${allSelected ? "checked" : ""}>全部 CX</label>
         ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
+      $("changeSideOptions").innerHTML = CHANGE_SIDES.map((side) => `
+        <label class="cx-choice${side.value === "ALL" ? " cx-choice--all" : ""}"><input type="checkbox" data-change-side="${side.value}" ${state.changeSideFilter === side.value ? "checked" : ""}>${side.label}</label>`).join("");
       renderMaterialFilter();
     }
 
@@ -620,12 +725,16 @@
     }
 
     function renderChanges() {
-      const rows = [...state.completed, ...state.changes];
+      const allRows = [...state.completed, ...state.changes];
+      const rows = state.changeSideFilter === "ALL"
+        ? allRows
+        : allRows.filter((row) => String(row.side || "").toUpperCase() === state.changeSideFilter);
       $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num">${fmt(row.remaining)}</td><td class="num">${fmt(row.currentRemaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
       const empty = $("changeEmpty");
       empty.hidden = rows.length > 0;
       if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
-      else if (!rows.length) empty.textContent = "上次快照之后没有检测到完成、消失或部分成交的挂单。";
+      else if (!allRows.length) empty.textContent = "上次快照之后没有检测到完成、消失或部分成交的挂单。";
+      else if (!rows.length) empty.textContent = "当前筛选下没有匹配的订单变化。";
     }
 
     function renderChecks() {
@@ -636,8 +745,13 @@
         return rank(a) - rank(b) || (a.ticker + a.exchange).localeCompare(b.ticker + b.exchange);
       });
       $("checkBody").innerHTML = rows.map((row) => {
-        const status = row.position === 1 ? "顶部" : row.position > 1 ? "非顶部" : "盘口未找到";
-        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${row.topBid == null ? "—" : price(row.topBid)}</td><td class="num ${row.gap > 0 ? "negative" : row.gap === 0 ? "positive" : ""}">${row.gap == null ? "—" : price(row.gap)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
+        let status = "盘口暂未同步";
+        if (row.position === 1) status = row.isNewOrder ? "新挂单 · 顶部" : "顶部";
+        else if (row.position > 1) status = row.isNewOrder ? "新挂单 · 非顶部" : "非顶部";
+        else if (row.companyOrderPresent) status = "已同步，位置待确认";
+        else if (row.isNewOrder) status = "新挂单 · 盘口暂未同步";
+        const spreadClass = row.spread == null ? "" : row.spread < 0 ? "negative" : "positive";
+        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${row.topBid == null ? "—" : price(row.topBid)}</td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
@@ -649,7 +763,7 @@
     }
 
     function resetView() {
-      state.previous = null; state.orders = []; state.openBids = []; state.checks = []; state.completed = []; state.changes = []; state.rebidResults = []; state.user = ""; state.lastSync = null;
+      state.previous = null; state.orders = []; state.openBids = []; state.checks = []; state.completed = []; state.changes = []; state.rebidResults = []; state.user = ""; state.companyCode = ""; state.lastSync = null;
       $("rebidBody").innerHTML = ""; $("changeBody").innerHTML = ""; $("checkBody").innerHTML = "";
       $("rebidEmpty").hidden = false; $("changeEmpty").hidden = false; $("checkEmpty").hidden = false;
       $("rebidEmpty").textContent = "尚未刷新 FIO。"; $("changeEmpty").textContent = "尚未刷新 FIO。"; $("checkEmpty").textContent = "尚未刷新 FIO。";
@@ -672,7 +786,18 @@
         state.orders = normalizeOrders(payload);
         state.previous = loadSnapshot(auth);
         state.openBids = state.orders.filter((o) => o.isOpen && o.side === "BUY");
+        setStatus("盘口同步中…");
         state.checks = await checkBids(state.openBids);
+        if (state.checks.some((check) => check.position == null)) {
+          state.companyCode = await resolveCompanyCode(key, auth);
+          state.checks = await applyCompanyFallback(state.checks, state.companyCode);
+        }
+        const previousIds = new Set((state.previous?.orders || []).map((order) => order.id));
+        const hasPreviousOrders = Boolean(state.previous?.orders);
+        state.checks = state.checks.map((check) => ({
+          ...check,
+          isNewOrder: hasPreviousOrders && !previousIds.has(check.id)
+        }));
         const compared = compare(state.previous?.orders || [], state.orders, state.checks);
         state.completed = compared.completed;
         state.changes = compared.changes;
@@ -719,6 +844,15 @@
       saveExchangeFilter();
       renderFilters();
       renderChecks();
+    });
+
+    $("changeSideOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-change-side]");
+      if (!input) return;
+      state.changeSideFilter = input.checked ? input.dataset.changeSide : "ALL";
+      saveChangeSideFilter();
+      renderFilters();
+      renderChanges();
     });
 
     $("materialOptions").addEventListener("change", (event) => {
