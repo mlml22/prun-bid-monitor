@@ -284,6 +284,7 @@
         <div class="section-head__side">
           <span>完成 / 消失 / 部分成交</span>
           <div class="cx-inline" id="changeSideOptions" aria-label="订单变化筛选"></div>
+          <div class="cx-inline" id="changeCxOptions" aria-label="订单变化交易所筛选"></div>
         </div>
       </div>
       <div class="table-card">
@@ -316,6 +317,7 @@
     const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
     const EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:exchange-filter:v1";
     const REBID_EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:rebid-exchange-filter:v1";
+    const CHANGE_EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:change-exchange-filter:v1";
     const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v2";
     const MATERIAL_CATEGORIES_STORAGE = "prun-bid-monitor:material-categories:v1";
     const CHANGE_SIDE_FILTER_STORAGE = "prun-bid-monitor:change-side-filter:v1";
@@ -378,6 +380,7 @@
       materialCategories: loadMaterialCategories(),
       exchangeFilter: new Set(loadExchangeFilter(EXCHANGE_FILTER_STORAGE)),
       rebidExchangeFilter: new Set(loadExchangeFilter(REBID_EXCHANGE_FILTER_STORAGE)),
+      changeExchangeFilter: new Set(loadExchangeFilter(CHANGE_EXCHANGE_FILTER_STORAGE)),
       materialBlacklist: new Set(loadMaterialBlacklist()),
       changeSideFilter: loadChangeSideFilter(),
       rebidSideFilter: loadOrderSideFilter(REBID_SIDE_FILTER_STORAGE),
@@ -772,12 +775,16 @@
     function renderFilters() {
       const allSelected = EXCHANGES.every((exchange) => state.exchangeFilter.has(exchange));
       const rebidAllSelected = EXCHANGES.every((exchange) => state.rebidExchangeFilter.has(exchange));
+      const changeAllSelected = EXCHANGES.every((exchange) => state.changeExchangeFilter.has(exchange));
       $("cxOptions").innerHTML = `
         <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${allSelected ? "checked" : ""}>全部 CX</label>
         ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
       $("rebidCxOptions").innerHTML = `
         <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${rebidAllSelected ? "checked" : ""}>全部 CX</label>
         ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.rebidExchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
+      $("changeCxOptions").innerHTML = `
+        <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${changeAllSelected ? "checked" : ""}>全部 CX</label>
+        ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.changeExchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
       $("changeSideOptions").innerHTML = CHANGE_SIDES.map((side) => `
         <label class="cx-choice${side.value === "ALL" ? " cx-choice--all" : ""}"><input type="checkbox" data-change-side="${side.value}" ${state.changeSideFilter === side.value ? "checked" : ""}>${side.label}</label>`).join("");
       $("rebidSideOptions").innerHTML = ORDER_SIDES.map((side) => `
@@ -894,15 +901,18 @@
 
     function renderChanges() {
       const allRows = [...state.completed, ...state.changes];
-      const rows = state.changeSideFilter === "ALL"
+      const sideRows = state.changeSideFilter === "ALL"
         ? allRows
         : allRows.filter((row) => String(row.side || "").toUpperCase() === state.changeSideFilter);
+      const rows = sideRows.filter((row) => state.changeExchangeFilter.has(String(row.exchange || "").toUpperCase()));
       $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num group-start">${fmt(row.currentRemaining)}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td></tr>`).join("");
       const empty = $("changeEmpty");
       empty.hidden = rows.length > 0;
-      if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
+      if (!state.changeExchangeFilter.size) empty.textContent = "未选择任何交易所，因此不显示订单。";
+      else if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
       else if (!allRows.length) empty.textContent = "上次快照之后没有检测到完成、消失或部分成交的挂单。";
-      else if (!rows.length) empty.textContent = "当前筛选下没有匹配的订单变化。";
+      else if (!sideRows.length) empty.textContent = "当前方向筛选下没有记录。";
+      else if (!rows.length) empty.textContent = "当前 CX 筛选下没有记录。";
     }
 
     function renderChecks() {
@@ -1027,6 +1037,24 @@
       saveExchangeFilter(REBID_EXCHANGE_FILTER_STORAGE, state.rebidExchangeFilter);
       renderFilters();
       renderRebid();
+    });
+
+    $("changeCxOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-exchange]");
+      if (!input) return;
+      const exchange = input.dataset.exchange;
+      if (exchange === "ALL") {
+        state.changeExchangeFilter = input.checked ? new Set(EXCHANGES) : new Set();
+      } else if (state.changeExchangeFilter.size === EXCHANGES.length) {
+        state.changeExchangeFilter = new Set([exchange]);
+      } else if (input.checked) {
+        state.changeExchangeFilter.add(exchange);
+      } else {
+        state.changeExchangeFilter.delete(exchange);
+      }
+      saveExchangeFilter(CHANGE_EXCHANGE_FILTER_STORAGE, state.changeExchangeFilter);
+      renderFilters();
+      renderChanges();
     });
 
     $("cxOptions").addEventListener("change", (event) => {
