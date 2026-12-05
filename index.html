@@ -79,7 +79,7 @@
     .stat-label { color: var(--muted); font-size: 12px; }
     .stat-value { margin-top: 0.65rem; font-size: 1.7rem; line-height: 1.1; }
     .stat-hint { margin-top: 0.45rem; color: var(--muted); font-size: 11px; }
-    .section { margin-top: 1.6rem; }
+    .section { width: min(100%, 1040px); margin: 1.6rem auto 0; }
     .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
     .section-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
     .section-head span { color: var(--muted); font-size: 12px; }
@@ -94,11 +94,34 @@
     .cx-choice--all { padding-right: 0.55rem; border-right: 1px solid var(--line); }
     .table-card { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     .table-scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
     th { padding: 0.58rem 0.65rem; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 400; text-align: left; white-space: nowrap; }
     td { padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: #23262e; }
+    th.group-start, td.group-start { border-left: 1px solid #3a3f4a; }
+    .table-rebid .col-result { width: 13%; }
+    .table-rebid .col-material { width: 10%; }
+    .table-rebid .col-exchange { width: 10%; }
+    .table-rebid .col-position { width: 10%; }
+    .table-rebid .col-remaining { width: 18%; }
+    .table-rebid .col-initial { width: 18%; }
+    .table-rebid .col-my-bid { width: 21%; }
+    .table-change .col-result { width: 13%; }
+    .table-change .col-material { width: 10%; }
+    .table-change .col-exchange { width: 10%; }
+    .table-change .col-direction { width: 8%; }
+    .table-change .col-remaining { width: 20%; }
+    .table-change .col-initial { width: 20%; }
+    .table-change .col-limit { width: 19%; }
+    .table-check .col-status { width: 12%; }
+    .table-check .col-material { width: 9%; }
+    .table-check .col-exchange { width: 9%; }
+    .table-check .col-position { width: 9%; }
+    .table-check .col-remaining { width: 14%; }
+    .table-check .col-initial { width: 14%; }
+    .table-check .col-my-bid { width: 13%; }
+    .table-check .col-spread { width: 20%; }
     th.initial-quantity, td.initial-quantity {
       color: #d8edff; background: rgba(105, 181, 235, 0.16);
     }
@@ -108,7 +131,7 @@
     th.material-highlight, td.material-highlight {
       color: #ffd1d1; background: rgba(239, 123, 123, 0.16);
     }
-    .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .num { padding-inline: 0.55rem 0.75rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ticker { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
     .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
     .exchange.ex-ai1 { color: #ffb36d; background: rgba(240,163,94,0.14); border-color: rgba(240,163,94,0.38); }
@@ -125,7 +148,6 @@
     .result.warn { color: var(--orange); background: rgba(216,163,75,0.12); }
     .result.partial { color: var(--blue); background: rgba(131,169,216,0.1); }
     .result.missing { color: var(--muted); background: rgba(255,255,255,0.05); }
-    .order-id { display: inline-block; max-width: 8rem; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     .positive { color: var(--green); }
     .negative { color: var(--red); }
     .muted { color: var(--muted); }
@@ -254,7 +276,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num position-highlight">当前位置</th><th class="num">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">我的Bid</th><th>当前订单</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
+        <div class="table-scroll"><table class="table-rebid"><colgroup><col class="col-result"><col class="col-material"><col class="col-exchange"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"></colgroup><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num position-highlight group-start">当前位置</th><th class="num">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">我的Bid</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
         <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID。第一次刷新建立基线，之后刷新即可比较。</div>
       </div>
     </section>
@@ -268,7 +290,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">限价</th><th>当前订单</th></tr></thead><tbody id="changeBody"></tbody></table></div>
+        <div class="table-scroll"><table class="table-change"><colgroup><col class="col-result"><col class="col-material"><col class="col-exchange"><col class="col-direction"><col class="col-remaining"><col class="col-initial"><col class="col-limit"></colgroup><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num group-start">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">限价</th></tr></thead><tbody id="changeBody"></tbody></table></div>
         <div class="empty" id="changeEmpty">第一次刷新只建立基线，不会产生对比结果。</div>
       </div>
     </section>
@@ -282,7 +304,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>状态</th><th class="material-highlight">材料</th><th>交易所</th><th class="num position-highlight">队列位置</th><th class="num">剩余数量</th><th class="num initial-quantity">初始数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th></tr></thead><tbody id="checkBody"></tbody></table></div>
+        <div class="table-scroll"><table class="table-check"><colgroup><col class="col-status"><col class="col-material"><col class="col-exchange"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"><col class="col-spread"></colgroup><thead><tr><th>状态</th><th class="material-highlight">材料</th><th>交易所</th><th class="num position-highlight group-start">队列位置</th><th class="num">剩余数量</th><th class="num initial-quantity">初始数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th></tr></thead><tbody id="checkBody"></tbody></table></div>
         <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
       </div>
     </section>
@@ -724,7 +746,7 @@
       const rows = state.rebidResults.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
-        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight">${c?.position ?? "—"}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${c?.position ?? "—"}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td></tr>`;
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = rows.length > 0;
@@ -738,7 +760,7 @@
       const rows = state.changeSideFilter === "ALL"
         ? allRows
         : allRows.filter((row) => String(row.side || "").toUpperCase() === state.changeSideFilter);
-      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num">${fmt(row.currentRemaining)}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
+      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num group-start">${fmt(row.currentRemaining)}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td></tr>`).join("");
       const empty = $("changeEmpty");
       empty.hidden = rows.length > 0;
       if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
@@ -760,7 +782,7 @@
         else if (row.companyOrderPresent) status = "已同步，位置待确认";
         else if (row.isNewOrder) status = "新挂单 · 盘口暂未同步";
         const spreadClass = row.spread == null ? "" : row.spread < 0 ? "negative" : "positive";
-        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker material-highlight">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
+        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker material-highlight">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
