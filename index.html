@@ -141,7 +141,7 @@
     .exchange.ex-nc2 { color: #d8bc80; background: rgba(216,188,128,0.13); border-color: rgba(216,188,128,0.34); }
     .side { display: inline-flex; padding: 0.17rem 0.35rem; border-radius: 3px; font-size: 10px; }
     .side.buy { color: var(--green); background: rgba(131,198,154,0.1); }
-    .side.sell { color: var(--orange); background: rgba(216,163,75,0.1); }
+    .side.sell { color: #ff9f9f; background: rgba(216,163,75,0.1); }
     .result { display: inline-flex; padding: 0.17rem 0.35rem; border-radius: 3px; font-size: 10px; white-space: nowrap; }
     .result.ok { color: var(--green); background: rgba(131,198,154,0.1); }
     .result.warn { color: var(--orange); background: rgba(216,163,75,0.12); }
@@ -808,24 +808,33 @@
       return state.materialBlacklist.has(ticker) || state.materialBlacklist.has(`${ticker}.${exchange}`) || state.materialBlacklist.has(materialFilterKey(row, byTicker));
     }
 
+    function rebidSideRows() {
+      return state.rebidSideFilter === "ALL"
+        ? state.rebidResults
+        : state.rebidResults.filter((row) => String(row.side || "").toUpperCase() === state.rebidSideFilter);
+    }
+
     function renderMaterialFilter() {
-      const byTicker = tickerExchangeMap();
+      const allRows = state.rebidResults;
+      const sideRows = rebidSideRows();
+      const allByTicker = tickerExchangeMap(allRows);
+      const byTicker = tickerExchangeMap(sideRows);
       const exchangeOrder = new Map([...EXCHANGES, "CI2", "NC2"].map((exchange, index) => [exchange, index]));
       const options = [];
       let normalizedBlacklist = false;
       for (const [ticker, exchanges] of byTicker.entries()) {
         const sortedExchanges = [...exchanges].sort((a, b) => (exchangeOrder.get(a) ?? 99) - (exchangeOrder.get(b) ?? 99) || a.localeCompare(b));
-        if (sortedExchanges.length > 1) {
+        if ((allByTicker.get(ticker)?.size || 0) > 1) {
           if (state.materialBlacklist.has(ticker)) {
             state.materialBlacklist.delete(ticker);
-            for (const exchange of sortedExchanges) state.materialBlacklist.add(`${ticker}.${exchange}`);
+            for (const exchange of allByTicker.get(ticker)) state.materialBlacklist.add(`${ticker}.${exchange}`);
             normalizedBlacklist = true;
           }
           for (const exchange of sortedExchanges) {
             options.push({
               key: `${ticker}.${exchange}`,
               label: `${ticker}.${exchange}`,
-              count: state.rebidResults.filter((row) => String(row.ticker || "").toUpperCase() === ticker && String(row.exchange || "").toUpperCase() === exchange).length
+              count: sideRows.filter((row) => String(row.ticker || "").toUpperCase() === ticker && String(row.exchange || "").toUpperCase() === exchange).length
             });
           }
         } else {
@@ -839,7 +848,7 @@
           options.push({
             key: ticker,
             label: ticker,
-            count: state.rebidResults.filter((row) => String(row.ticker || "").toUpperCase() === ticker).length
+            count: sideRows.filter((row) => String(row.ticker || "").toUpperCase() === ticker).length
           });
         }
       }
@@ -847,7 +856,7 @@
       options.sort((a, b) => a.label.localeCompare(b.label));
       const query = String($("materialSearch").value || "").trim().toUpperCase();
       const visible = query ? options.filter((option) => option.label.includes(query)) : options;
-      const hiddenRows = state.rebidResults.filter((row) => isMaterialBlacklisted(row, byTicker)).length;
+      const hiddenRows = sideRows.filter((row) => isMaterialBlacklisted(row, allByTicker)).length;
       $("materialFilterSummary").textContent = state.materialBlacklist.size ? `材料黑名单 (${state.materialBlacklist.size})` : "材料黑名单";
       $("materialFilterMeta").textContent = options.length
         ? `当前结果 ${options.length} 个筛选项 · 已隐藏 ${hiddenRows} 行`
@@ -862,9 +871,7 @@
 
     function renderRebid() {
       const byTicker = tickerExchangeMap();
-      const sideRows = state.rebidSideFilter === "ALL"
-        ? state.rebidResults
-        : state.rebidResults.filter((row) => String(row.side || "").toUpperCase() === state.rebidSideFilter);
+      const sideRows = rebidSideRows();
       const rows = sideRows.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
