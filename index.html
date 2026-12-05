@@ -99,6 +99,12 @@
     td { padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: #23262e; }
+    th.initial-quantity, td.initial-quantity {
+      color: #d8edff; background: rgba(105, 181, 235, 0.16);
+    }
+    th.position-highlight, td.position-highlight {
+      color: #ffd7b0; background: rgba(240, 163, 94, 0.16);
+    }
     .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ticker { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
     .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
@@ -245,7 +251,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num">初始数量</th><th class="num">本次剩余</th><th class="num">上次 BID</th><th class="num">本次最高 BID</th><th class="num">当前位置</th><th>当前订单</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num initial-quantity">初始数量</th><th class="num">本次剩余</th><th class="num">我的Bid</th><th class="num position-highlight">当前位置</th><th>当前订单</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
         <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID。第一次刷新建立基线，之后刷新即可比较。</div>
       </div>
     </section>
@@ -259,7 +265,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num">初始数量</th><th class="num">上次剩余</th><th class="num">本次剩余</th><th class="num">限价</th><th>当前订单</th></tr></thead><tbody id="changeBody"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num initial-quantity">初始数量</th><th class="num">本次剩余</th><th class="num">限价</th><th>当前订单</th></tr></thead><tbody id="changeBody"></tbody></table></div>
         <div class="empty" id="changeEmpty">第一次刷新只建立基线，不会产生对比结果。</div>
       </div>
     </section>
@@ -273,7 +279,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num">初始数量</th><th class="num">剩余数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th><th class="num">队列位置</th><th>订单</th></tr></thead><tbody id="checkBody"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num initial-quantity">初始数量</th><th class="num">剩余数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th><th class="num">队列位置</th><th>订单</th></tr></thead><tbody id="checkBody"></tbody></table></div>
         <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
       </div>
     </section>
@@ -715,7 +721,7 @@
       const rows = state.rebidResults.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
-        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.initial ?? row.remaining)}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num">${c?.topBid == null ? "—" : price(c.topBid)}</td><td class="num">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td><td class="num position-highlight">${c?.position ?? "—"}</td><td><span class="order-id" title="${esc(c?.id || "")}">${c ? esc(c.id) : "—"}</span></td></tr>`;
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = rows.length > 0;
@@ -729,7 +735,7 @@
       const rows = state.changeSideFilter === "ALL"
         ? allRows
         : allRows.filter((row) => String(row.side || "").toUpperCase() === state.changeSideFilter);
-      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num">${fmt(row.initial ?? row.remaining)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${fmt(row.currentRemaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
+      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${fmt(row.currentRemaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`).join("");
       const empty = $("changeEmpty");
       empty.hidden = rows.length > 0;
       if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
@@ -751,7 +757,7 @@
         else if (row.companyOrderPresent) status = "已同步，位置待确认";
         else if (row.isNewOrder) status = "新挂单 · 盘口暂未同步";
         const spreadClass = row.spread == null ? "" : row.spread < 0 ? "negative" : "positive";
-        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num">${fmt(row.initial)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${fmt(row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td><td class="num">${row.position ?? "—"}</td><td><span class="order-id" title="${esc(row.id)}">${esc(row.id)}</span></td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
