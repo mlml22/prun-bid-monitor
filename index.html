@@ -254,6 +254,7 @@
         <div class="section-head__side">
           <span id="rebidMeta">尚未刷新 FIO</span>
           <div class="cx-inline" id="rebidSideOptions" aria-label="当前非顶部/非底部订单方向筛选"></div>
+          <div class="cx-inline" id="rebidCxOptions" aria-label="当前非顶部/非底部订单交易所筛选"></div>
           <details class="filter-menu" id="materialFilter">
             <summary class="filter-trigger" id="materialFilterSummary">材料黑名单</summary>
             <div class="filter-popover">
@@ -314,6 +315,7 @@
     const KEY_STORAGE = "prun-bid-monitor:key";
     const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
     const EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:exchange-filter:v1";
+    const REBID_EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:rebid-exchange-filter:v1";
     const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v2";
     const MATERIAL_CATEGORIES_STORAGE = "prun-bid-monitor:material-categories:v1";
     const CHANGE_SIDE_FILTER_STORAGE = "prun-bid-monitor:change-side-filter:v1";
@@ -374,7 +376,9 @@
       previous: null, orders: [], openBids: [], openAsks: [], checks: [], completed: [], changes: [], rebidResults: [],
       user: "", companyCode: "", lastSync: null,
       materialCategories: loadMaterialCategories(),
-      exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist()),
+      exchangeFilter: new Set(loadExchangeFilter(EXCHANGE_FILTER_STORAGE)),
+      rebidExchangeFilter: new Set(loadExchangeFilter(REBID_EXCHANGE_FILTER_STORAGE)),
+      materialBlacklist: new Set(loadMaterialBlacklist()),
       changeSideFilter: loadChangeSideFilter(),
       rebidSideFilter: loadOrderSideFilter(REBID_SIDE_FILTER_STORAGE),
       checkSideFilter: loadOrderSideFilter(CHECK_SIDE_FILTER_STORAGE)
@@ -422,9 +426,9 @@
     function storedKey() { return localStorage.getItem(KEY_STORAGE) || ""; }
     function snapshotKey(user) { return SNAPSHOT_PREFIX + user; }
 
-    function loadExchangeFilter() {
+    function loadExchangeFilter(storageKey = EXCHANGE_FILTER_STORAGE) {
       try {
-        const raw = localStorage.getItem(EXCHANGE_FILTER_STORAGE);
+        const raw = localStorage.getItem(storageKey);
         if (raw === null) return [...EXCHANGES];
         const values = JSON.parse(raw);
         if (!Array.isArray(values)) return [...EXCHANGES];
@@ -453,8 +457,8 @@
       } catch { return "ALL"; }
     }
 
-    function saveExchangeFilter() {
-      try { localStorage.setItem(EXCHANGE_FILTER_STORAGE, JSON.stringify([...state.exchangeFilter])); } catch { /* ignore storage errors */ }
+    function saveExchangeFilter(storageKey = EXCHANGE_FILTER_STORAGE, values = state.exchangeFilter) {
+      try { localStorage.setItem(storageKey, JSON.stringify([...values])); } catch { /* ignore storage errors */ }
     }
 
     function saveMaterialBlacklist() {
@@ -767,9 +771,13 @@
 
     function renderFilters() {
       const allSelected = EXCHANGES.every((exchange) => state.exchangeFilter.has(exchange));
+      const rebidAllSelected = EXCHANGES.every((exchange) => state.rebidExchangeFilter.has(exchange));
       $("cxOptions").innerHTML = `
         <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${allSelected ? "checked" : ""}>全部 CX</label>
         ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
+      $("rebidCxOptions").innerHTML = `
+        <label class="cx-choice cx-choice--all"><input type="checkbox" data-exchange="ALL" ${rebidAllSelected ? "checked" : ""}>全部 CX</label>
+        ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.rebidExchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
       $("changeSideOptions").innerHTML = CHANGE_SIDES.map((side) => `
         <label class="cx-choice${side.value === "ALL" ? " cx-choice--all" : ""}"><input type="checkbox" data-change-side="${side.value}" ${state.changeSideFilter === side.value ? "checked" : ""}>${side.label}</label>`).join("");
       $("rebidSideOptions").innerHTML = ORDER_SIDES.map((side) => `
@@ -809,9 +817,13 @@
         : state.rebidResults.filter((row) => String(row.side || "").toUpperCase() === state.rebidSideFilter);
     }
 
+    function rebidScopedRows() {
+      return rebidSideRows().filter((row) => state.rebidExchangeFilter.has(String(row.exchange || "").toUpperCase()));
+    }
+
     function renderMaterialFilter() {
       const allRows = state.rebidResults;
-      const sideRows = rebidSideRows();
+      const sideRows = rebidScopedRows();
       const allByTicker = tickerExchangeMap(allRows);
       const byTicker = tickerExchangeMap(sideRows);
       const exchangeOrder = new Map([...EXCHANGES, "CI2", "NC2"].map((exchange, index) => [exchange, index]));
@@ -866,7 +878,7 @@
 
     function renderRebid() {
       const byTicker = tickerExchangeMap();
-      const sideRows = rebidSideRows();
+      const sideRows = rebidScopedRows();
       const rows = sideRows.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
@@ -874,7 +886,8 @@
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = rows.length > 0;
-      if (!state.rebidResults.length) empty.textContent = "当前没有非顶部 BID 或非底部 ASK。";
+      if (!state.rebidExchangeFilter.size) empty.textContent = "未选择任何交易所，因此不显示订单。";
+      else if (!state.rebidResults.length) empty.textContent = "当前没有非顶部 BID 或非底部 ASK。";
       else if (!sideRows.length) empty.textContent = "当前方向筛选下没有记录。";
       else if (!rows.length) empty.textContent = `当前 ${sideRows.length} 条记录都被材料黑名单隐藏。`;
     }
@@ -996,6 +1009,24 @@
       $("fioKey").value = "";
       resetView();
       toast("已清除浏览器中的 FIO Key");
+    });
+
+    $("rebidCxOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-exchange]");
+      if (!input) return;
+      const exchange = input.dataset.exchange;
+      if (exchange === "ALL") {
+        state.rebidExchangeFilter = input.checked ? new Set(EXCHANGES) : new Set();
+      } else if (state.rebidExchangeFilter.size === EXCHANGES.length) {
+        state.rebidExchangeFilter = new Set([exchange]);
+      } else if (input.checked) {
+        state.rebidExchangeFilter.add(exchange);
+      } else {
+        state.rebidExchangeFilter.delete(exchange);
+      }
+      saveExchangeFilter(REBID_EXCHANGE_FILTER_STORAGE, state.rebidExchangeFilter);
+      renderFilters();
+      renderRebid();
     });
 
     $("cxOptions").addEventListener("change", (event) => {
