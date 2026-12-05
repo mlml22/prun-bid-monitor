@@ -250,10 +250,10 @@
 
     <section class="section">
       <div class="section-head">
-        <h2>上次非顶部/底部订单的结果</h2>
+        <h2>当前非顶部 / 非底部订单</h2>
         <div class="section-head__side">
-          <span id="rebidMeta">需要两次刷新后才有对比</span>
-          <div class="cx-inline" id="rebidSideOptions" aria-label="上次非顶部/底部订单方向筛选"></div>
+          <span id="rebidMeta">尚未刷新 FIO</span>
+          <div class="cx-inline" id="rebidSideOptions" aria-label="当前非顶部/非底部订单方向筛选"></div>
           <details class="filter-menu" id="materialFilter">
             <summary class="filter-trigger" id="materialFilterSummary">材料黑名单</summary>
             <div class="filter-popover">
@@ -273,7 +273,7 @@
       </div>
       <div class="table-card">
         <div class="table-scroll"><table class="table-rebid"><colgroup><col class="col-result"><col class="col-material"><col class="col-exchange"><col class="col-direction"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"></colgroup><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num position-highlight group-start">当前位置</th><th class="num">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">我的限价</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
-        <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID 或非底部 ASK。第一次刷新建立基线，之后刷新即可比较。</div>
+        <div class="empty" id="rebidEmpty">当前没有非顶部 BID 或非底部 ASK。</div>
       </div>
     </section>
 
@@ -724,25 +724,22 @@
       return { completed, changes };
     }
 
-    function rebidResults(previousChecks, currentChecks) {
-      const byKey = new Map();
-      for (const c of currentChecks) {
-        const key = c.ticker + "|" + c.exchange + "|" + String(c.side || "").toUpperCase();
-        if (!byKey.has(key)) byKey.set(key, []);
-        byKey.get(key).push(c);
-      }
-      return previousChecks.filter((c) => c.position > 1).map((old) => {
-        const side = String(old.side || "").toUpperCase();
-        const same = byKey.get(old.ticker + "|" + old.exchange + "|" + side) || [];
-        const best = same.find((c) => c.position === 1);
-        const current = best || same[0] || null;
-        const isAsk = side === "SELL";
-        let result = isAsk ? "当前无同材料 ASK" : "当前无同材料 BID";
-        if (best) result = isAsk ? "已到底部" : "已到顶部";
-        else if (same.length && same.every((c) => c.position == null) && same.some((c) => c.companyOrderPresent)) result = "已同步，位置待确认";
-        else if (same.length && same.every((c) => c.position == null)) result = "盘口暂未同步";
-        else if (same.length) result = isAsk ? "仍在非底部" : "仍在非顶部";
-        return { ...old, result, current };
+    function rebidResults(previousChecks, currentChecks, previousOrders = [], hasPreviousSnapshot = false) {
+      const previousById = new Map((previousChecks || []).map((check) => [String(check.id), check]));
+      const previousOrderIds = new Set((previousOrders || []).map((order) => String(order.id)));
+      return currentChecks.filter((current) => current.position > 1).map((current) => {
+        const isAsk = String(current.side || "").toUpperCase() === "SELL";
+        const nonBest = isAsk ? "非底部" : "非顶部";
+        const best = isAsk ? "底部" : "顶部";
+        const previous = previousById.get(String(current.id));
+        let result;
+        if (!hasPreviousSnapshot) result = `首次记录 · ${nonBest}`;
+        else if (previous?.position === 1) result = `由${best}变为${nonBest}`;
+        else if (previous?.position > 1) result = `仍${nonBest}`;
+        else if (previous) result = `本次确认 · ${nonBest}`;
+        else if (previousOrderIds.has(String(current.id))) result = `上次位置未记录 · ${nonBest}`;
+        else result = `新订单 · ${nonBest}`;
+        return { ...current, result, current };
       });
     }
 
@@ -760,12 +757,10 @@
       $("userLabel").textContent = state.user || "—";
       $("syncLabel").textContent = state.lastSync ? stamp(state.lastSync) : "—";
       $("snapshotLabel").textContent = state.previous?.savedAt ? stamp(state.previous.savedAt) : "第一次刷新";
-      const priorNonBest = state.previous?.checks?.filter((x) => x.position > 1) || [];
-      const priorBids = priorNonBest.filter((x) => String(x.side || "BUY").toUpperCase() === "BUY").length;
-      const priorAsks = priorNonBest.filter((x) => String(x.side || "").toUpperCase() === "SELL").length;
-      $("rebidMeta").textContent = state.previous?.checks
-        ? `上次记录 ${priorBids} 条非顶部 BID / ${priorAsks} 条非底部 ASK`
-        : "需要两次刷新后才有对比";
+      const currentNonBest = state.checks.filter((x) => x.position > 1);
+      const currentBids = currentNonBest.filter((x) => String(x.side || "BUY").toUpperCase() === "BUY").length;
+      const currentAsks = currentNonBest.filter((x) => String(x.side || "").toUpperCase() === "SELL").length;
+      $("rebidMeta").textContent = `当前 ${currentBids} 条非顶部 BID / ${currentAsks} 条非底部 ASK`;
       renderFilters();
       renderRebid(); renderChanges(); renderChecks();
     }
@@ -879,8 +874,7 @@
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = rows.length > 0;
-      if (!state.previous?.checks) empty.textContent = "上一次快照没有记录盘口位置；本次刷新已开始记录，下一次刷新即可比较。";
-      else if (!state.rebidResults.length) empty.textContent = "上次快照没有非顶部 BID 或非底部 ASK。";
+      if (!state.rebidResults.length) empty.textContent = "当前没有非顶部 BID 或非底部 ASK。";
       else if (!sideRows.length) empty.textContent = "当前方向筛选下没有记录。";
       else if (!rows.length) empty.textContent = `当前 ${sideRows.length} 条记录都被材料黑名单隐藏。`;
     }
@@ -968,7 +962,12 @@
         const compared = compare(state.previous?.orders || [], state.orders, state.checks);
         state.completed = compared.completed;
         state.changes = compared.changes;
-        state.rebidResults = rebidResults(state.previous?.checks || [], state.checks);
+        state.rebidResults = rebidResults(
+          state.previous?.checks || [],
+          state.checks,
+          state.previous?.orders || [],
+          Boolean(state.previous?.checks)
+        );
         render();
         saveSnapshot(auth, state.orders, state.checks, state.lastSync);
         const nonTop = state.checks.filter((x) => x.side === "BUY" && x.position > 1).length;
