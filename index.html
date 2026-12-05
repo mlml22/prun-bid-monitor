@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#16181d">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%2316181d%27/%3E%3Cpath d=%27M18 18h28v6H26v8h16v6H26v14h-8V18Z%27 fill=%27%23e2e2e2%27/%3E%3C/svg%3E">
-  <title>PrUn BID 挂单巡检</title>
+  <title>PrUn 挂单巡检</title>
   <style>
     :root {
       --bg: #16181d;
@@ -100,13 +100,14 @@
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: #23262e; }
     th.group-start, td.group-start { border-left: 1px solid #3a3f4a; }
-    .table-rebid .col-result { width: 13%; }
-    .table-rebid .col-material { width: 10%; }
-    .table-rebid .col-exchange { width: 10%; }
+    .table-rebid .col-result { width: 12%; }
+    .table-rebid .col-material { width: 9%; }
+    .table-rebid .col-exchange { width: 9%; }
+    .table-rebid .col-direction { width: 7%; }
     .table-rebid .col-position { width: 10%; }
     .table-rebid .col-remaining { width: 18%; }
     .table-rebid .col-initial { width: 18%; }
-    .table-rebid .col-my-bid { width: 21%; }
+    .table-rebid .col-my-bid { width: 17%; }
     .table-change .col-result { width: 13%; }
     .table-change .col-material { width: 10%; }
     .table-change .col-exchange { width: 10%; }
@@ -114,13 +115,14 @@
     .table-change .col-remaining { width: 20%; }
     .table-change .col-initial { width: 20%; }
     .table-change .col-limit { width: 19%; }
-    .table-check .col-status { width: 12%; }
-    .table-check .col-material { width: 9%; }
-    .table-check .col-exchange { width: 9%; }
-    .table-check .col-position { width: 9%; }
-    .table-check .col-remaining { width: 14%; }
-    .table-check .col-initial { width: 14%; }
-    .table-check .col-my-bid { width: 13%; }
+    .table-check .col-status { width: 11%; }
+    .table-check .col-material { width: 8%; }
+    .table-check .col-exchange { width: 8%; }
+    .table-check .col-direction { width: 7%; }
+    .table-check .col-position { width: 8%; }
+    .table-check .col-remaining { width: 13%; }
+    .table-check .col-initial { width: 13%; }
+    .table-check .col-my-bid { width: 12%; }
     .table-check .col-spread { width: 20%; }
     th.initial-quantity, td.initial-quantity { color: #8fc9ff; }
     th.position-highlight, td.position-highlight { color: #ffc078; }
@@ -217,8 +219,8 @@
     <header class="topbar">
       <div>
         <p class="kicker">PRUN / FIO / READ ONLY</p>
-        <h1>BID 挂单巡检</h1>
-        <p class="subtitle">检查上次刷新之后完成了哪些挂单，以及当前未完成 BID 是否位于买盘第一条。数据只读，手动刷新。</p>
+        <h1>挂单巡检</h1>
+        <p class="subtitle">检查上次刷新之后完成了哪些挂单，以及当前未完成 BID / ASK 在盘口中的位置。数据只读，手动刷新。</p>
       </div>
       <div class="status" id="status">未连接 FIO</div>
     </header>
@@ -246,19 +248,12 @@
       </div>
     </section>
 
-    <section class="stats">
-      <article class="stat"><div class="stat-label">本次完成 / 消失</div><div class="stat-value" id="completedCount">—</div><div class="stat-hint">对比上一次快照</div></article>
-      <article class="stat"><div class="stat-label">当前未完成 BID</div><div class="stat-value" id="openCount">—</div><div class="stat-hint">PLACED / PARTIALLY_FILLED</div></article>
-      <article class="stat"><div class="stat-label">非顶部 BID</div><div class="stat-value" id="notTopCount">—</div><div class="stat-hint">不是买盘第一条</div></article>
-      <article class="stat"><div class="stat-label">顶部 BID</div><div class="stat-value" id="topCount">—</div><div class="stat-hint">当前买盘第一条</div></article>
-      <article class="stat"><div class="stat-label">上次非顶部已到顶部</div><div class="stat-value" id="rebidCount">—</div><div class="stat-hint">材料级结果</div></article>
-    </section>
-
     <section class="section">
       <div class="section-head">
-        <h2>上次非顶部 BID 的本次结果</h2>
+        <h2>上次非顶部/底部订单的结果</h2>
         <div class="section-head__side">
           <span id="rebidMeta">需要两次刷新后才有对比</span>
+          <div class="cx-inline" id="rebidSideOptions" aria-label="上次非顶部/底部订单方向筛选"></div>
           <details class="filter-menu" id="materialFilter">
             <summary class="filter-trigger" id="materialFilterSummary">材料黑名单</summary>
             <div class="filter-popover">
@@ -277,8 +272,8 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table class="table-rebid"><colgroup><col class="col-result"><col class="col-material"><col class="col-exchange"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"></colgroup><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th class="num position-highlight group-start">当前位置</th><th class="num">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">我的Bid</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
-        <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID。第一次刷新建立基线，之后刷新即可比较。</div>
+        <div class="table-scroll"><table class="table-rebid"><colgroup><col class="col-result"><col class="col-material"><col class="col-exchange"><col class="col-direction"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"></colgroup><thead><tr><th>结果</th><th>材料</th><th>交易所</th><th>方向</th><th class="num position-highlight group-start">当前位置</th><th class="num">本次剩余</th><th class="num initial-quantity">初始数量</th><th class="num">我的限价</th></tr></thead><tbody id="rebidBody"></tbody></table></div>
+        <div class="empty" id="rebidEmpty">尚未记录到上一次的非顶部 BID 或非底部 ASK。第一次刷新建立基线，之后刷新即可比较。</div>
       </div>
     </section>
 
@@ -298,20 +293,21 @@
 
     <section class="section">
       <div class="section-head">
-        <h2>当前未完成 BID 的盘口位置</h2>
+        <h2>当前未完成订单的位置</h2>
         <div class="section-head__side">
-          <span>FIO 买盘第一条视为最上面</span>
+          <span>BID 顶部为 1，ASK 底部为 1</span>
+          <div class="cx-inline" id="checkSideOptions" aria-label="当前未完成订单方向筛选"></div>
           <div class="cx-inline" id="cxOptions" aria-label="交易所筛选"></div>
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table class="table-check"><colgroup><col class="col-status"><col class="col-material"><col class="col-exchange"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"><col class="col-spread"></colgroup><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num position-highlight group-start">队列位置</th><th class="num">剩余数量</th><th class="num initial-quantity">初始数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th></tr></thead><tbody id="checkBody"></tbody></table></div>
-        <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
+        <div class="table-scroll"><table class="table-check"><colgroup><col class="col-status"><col class="col-material"><col class="col-exchange"><col class="col-direction"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"><col class="col-spread"></colgroup><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th>方向</th><th class="num position-highlight group-start">队列位置</th><th class="num">剩余数量</th><th class="num initial-quantity">初始数量</th><th class="num">我的限价</th><th class="num">ASK-BID 价差</th></tr></thead><tbody id="checkBody"></tbody></table></div>
+        <div class="empty" id="checkEmpty">当前没有未完成订单。</div>
       </div>
     </section>
 
-    <p class="note"><strong>口径：</strong>“最上面”指 FIO <code>/exchange/{ticker}.{exchange}</code> 返回的 BuyingOrders 第一条，ASK-BID 价差取同一交易所当前最优卖价减最优买价。新订单先进行短时盘口同步；若仍无法匹配 OrderId，会用公司订单接口确认材料、交易所和价格，但同价订单的精确队列位置可能待确认。</p>
-    <footer class="footer">PRUN BID 巡检 · FIO READ ONLY · LOCAL SNAPSHOT · DARK MARKET UI</footer>
+    <p class="note"><strong>口径：</strong>BID 的“顶部”指 FIO BuyingOrders 的第一条，并按从上往下编号；ASK 的“底部”指 SellingOrders 中最低卖价，并按从下往上编号。ASK-BID 价差取当前最优卖价减最优买价。新订单先进行短时盘口同步；同价订单的精确队列位置可能待确认。</p>
+    <footer class="footer">PRUN 挂单巡检 · FIO READ ONLY · LOCAL SNAPSHOT · DARK MARKET UI</footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script>
@@ -321,6 +317,8 @@
     const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v2";
     const MATERIAL_CATEGORIES_STORAGE = "prun-bid-monitor:material-categories:v1";
     const CHANGE_SIDE_FILTER_STORAGE = "prun-bid-monitor:change-side-filter:v1";
+    const REBID_SIDE_FILTER_STORAGE = "prun-bid-monitor:rebid-side-filter:v1";
+    const CHECK_SIDE_FILTER_STORAGE = "prun-bid-monitor:check-side-filter:v1";
     const FIO_BASE = "https://rest.fnar.net";
     const APP_HEADER = "prun-bid-monitor-v1";
     const EXCHANGES = ["AI1", "IC1", "NC1", "CI1"];
@@ -328,6 +326,11 @@
       { value: "ALL", label: "全部订单变化" },
       { value: "BUY", label: "只看 BID 变化" },
       { value: "SELL", label: "只看 ASK 变化" }
+    ];
+    const ORDER_SIDES = [
+      { value: "ALL", label: "全部订单" },
+      { value: "BUY", label: "只看 Bid" },
+      { value: "SELL", label: "只看 ask" }
     ];
     const CHECK_RETRY_OFFSETS = [0, 1000, 3000, 6000, 10000, 15000];
     const MATERIAL_CATEGORY_COLORS = {
@@ -368,10 +371,13 @@
       "utility": ["#baada1", "#16181d"]
     };
     const state = {
-      previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [],
+      previous: null, orders: [], openBids: [], openAsks: [], checks: [], completed: [], changes: [], rebidResults: [],
       user: "", companyCode: "", lastSync: null,
       materialCategories: loadMaterialCategories(),
-      exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist()), changeSideFilter: loadChangeSideFilter()
+      exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist()),
+      changeSideFilter: loadChangeSideFilter(),
+      rebidSideFilter: loadOrderSideFilter(REBID_SIDE_FILTER_STORAGE),
+      checkSideFilter: loadOrderSideFilter(CHECK_SIDE_FILTER_STORAGE)
     };
 
     const $ = (id) => document.getElementById(id);
@@ -386,6 +392,10 @@
       const category = state.materialCategories.get(code) || "";
       const [background, foreground] = MATERIAL_CATEGORY_COLORS[category] || ["#59606b", "#f0f0f0"];
       return `<span class="material-tag" title="${esc(category || "unknown category")}" style="--material-bg: ${background}; --material-fg: ${foreground};">${esc(code)}</span>`;
+    };
+    const sideChip = (side) => {
+      const normalized = String(side || "").toUpperCase() === "SELL" ? "SELL" : "BUY";
+      return `<span class="side ${normalized === "BUY" ? "buy" : "sell"}">${normalized === "BUY" ? "BID" : "ASK"}</span>`;
     };
     const stamp = (value) => value ? new Date(value).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 
@@ -436,6 +446,13 @@
       } catch { return "ALL"; }
     }
 
+    function loadOrderSideFilter(storageKey) {
+      try {
+        const value = String(localStorage.getItem(storageKey) || "ALL").toUpperCase();
+        return ORDER_SIDES.some((side) => side.value === value) ? value : "ALL";
+      } catch { return "ALL"; }
+    }
+
     function saveExchangeFilter() {
       try { localStorage.setItem(EXCHANGE_FILTER_STORAGE, JSON.stringify([...state.exchangeFilter])); } catch { /* ignore storage errors */ }
     }
@@ -446,6 +463,10 @@
 
     function saveChangeSideFilter() {
       try { localStorage.setItem(CHANGE_SIDE_FILTER_STORAGE, state.changeSideFilter); } catch { /* ignore storage errors */ }
+    }
+
+    function saveOrderSideFilter(storageKey, value) {
+      try { localStorage.setItem(storageKey, value); } catch { /* ignore storage errors */ }
     }
 
     function loadMaterialCategories() {
@@ -569,12 +590,14 @@
       return Array.isArray(data) ? data : Array.isArray(data?.Orders) ? data.Orders : [];
     }
 
-    function companyHasMatchingBid(companyOrders, check) {
+    function companyHasMatchingOrder(companyOrders, check) {
       const key = `${String(check.ticker || "").toUpperCase()}.${String(check.exchange || "").toUpperCase()}`;
       return companyOrders.some((entry) => {
         if (String(entry.Ticker || "").toUpperCase() !== key) return false;
-        const buys = Array.isArray(entry.Buys) ? entry.Buys : [];
-        return buys.some((buy) => Math.abs(num(buy.Cost) - num(check.limit)) < 0.0001 && num(buy.Count) > 0);
+        const orders = String(check.side || "").toUpperCase() === "SELL"
+          ? (Array.isArray(entry.Sells) ? entry.Sells : [])
+          : (Array.isArray(entry.Buys) ? entry.Buys : []);
+        return orders.some((order) => Math.abs(num(order.Cost) - num(check.limit)) < 0.0001 && num(order.Count) > 0);
       });
     }
 
@@ -584,7 +607,7 @@
         const companyOrders = await fetchCompanyOrders(companyCode);
         return checks.map((check) => check.position != null
           ? check
-          : { ...check, companyOrderPresent: companyHasMatchingBid(companyOrders, check) });
+          : { ...check, companyOrderPresent: companyHasMatchingOrder(companyOrders, check) });
       } catch {
         return checks;
       }
@@ -599,7 +622,7 @@
       return out;
     }
 
-    async function checkBids(orders) {
+    async function checkOrders(orders) {
       const groups = new Map();
       for (const order of orders) {
         const key = order.ticker + "|" + order.exchange;
@@ -618,16 +641,21 @@
         const topBid = topBidOrder ? num(topBidOrder.ItemCost) : null;
         const topAsk = topAskOrder ? num(topAskOrder.ItemCost) : null;
         return group.map((order) => {
-          const at = bids.findIndex((x) => String(x.OrderId) === String(order.id));
+          const bookOrders = order.side === "SELL" ? asks : bids;
+          const at = bookOrders.findIndex((x) => String(x.OrderId) === String(order.id));
           const position = at >= 0 ? at + 1 : null;
+          const isBuy = order.side !== "SELL";
           return {
             ...order,
             position,
             topBid,
             topAsk,
             spread: topBid == null || topAsk == null ? null : topAsk - topBid,
-            gap: topBid == null ? null : topBid - order.limit,
-            isTop: position === 1,
+            gap: isBuy
+              ? (topBid == null ? null : topBid - order.limit)
+              : (topAsk == null ? null : order.limit - topAsk),
+            isTop: isBuy && position === 1,
+            isBottom: !isBuy && position === 1,
             companyOrderPresent: false
           };
         });
@@ -649,7 +677,7 @@
               key,
               checks: group.map((order) => ({
                 ...order, position: null, topBid: null, topAsk: null, spread: null, gap: null,
-                isTop: false, companyOrderPresent: false, bookError: error.message
+                isTop: false, isBottom: false, companyOrderPresent: false, bookError: error.message
               }))
             };
           }
@@ -667,7 +695,7 @@
       const currentById = new Map(currentOrders.map((o) => [o.id, o]));
       const currentByKey = new Map();
       for (const c of currentChecks) {
-        const key = c.ticker + "|" + c.exchange;
+        const key = c.ticker + "|" + c.exchange + "|" + String(c.side || "").toUpperCase();
         if (!currentByKey.has(key)) currentByKey.set(key, []);
         currentByKey.get(key).push(c);
       }
@@ -679,11 +707,16 @@
           else if (current.remaining < old.remaining) changes.push({ ...old, result: "部分成交，仍在挂", currentRemaining: current.remaining });
           continue;
         }
-        const same = currentByKey.get(old.ticker + "|" + old.exchange) || [];
+        const side = String(old.side || "").toUpperCase();
+        const same = currentByKey.get(old.ticker + "|" + old.exchange + "|" + side) || [];
         if (same.length) {
-          const top = same.find((c) => c.position === 1);
-          const replacement = top || same[0];
-          changes.push({ ...old, result: top ? "旧订单被新顶部 BID 替代" : "旧订单消失，同材料仍有 BID", currentRemaining: replacement.remaining, replacement });
+          const best = same.find((c) => c.position === 1);
+          const replacement = best || same[0];
+          const sameLabel = side === "SELL" ? "ASK" : "BID";
+          const result = best
+            ? (side === "SELL" ? "旧订单被新底部 ASK 替代" : "旧订单被新顶部 BID 替代")
+            : `旧订单消失，同材料仍有 ${sameLabel}`;
+          changes.push({ ...old, result, currentRemaining: replacement.remaining, replacement });
         } else {
           completed.push({ ...old, result: "已从挂单中消失（成交/撤单待确认）", currentRemaining: 0 });
         }
@@ -694,27 +727,29 @@
     function rebidResults(previousChecks, currentChecks) {
       const byKey = new Map();
       for (const c of currentChecks) {
-        const key = c.ticker + "|" + c.exchange;
+        const key = c.ticker + "|" + c.exchange + "|" + String(c.side || "").toUpperCase();
         if (!byKey.has(key)) byKey.set(key, []);
         byKey.get(key).push(c);
       }
       return previousChecks.filter((c) => c.position > 1).map((old) => {
-        const same = byKey.get(old.ticker + "|" + old.exchange) || [];
-        const top = same.find((c) => c.position === 1);
-        const current = top || same[0] || null;
-        let result = "当前无同材料 BID";
-        if (top) result = "已到顶部";
+        const side = String(old.side || "").toUpperCase();
+        const same = byKey.get(old.ticker + "|" + old.exchange + "|" + side) || [];
+        const best = same.find((c) => c.position === 1);
+        const current = best || same[0] || null;
+        const isAsk = side === "SELL";
+        let result = isAsk ? "当前无同材料 ASK" : "当前无同材料 BID";
+        if (best) result = isAsk ? "已到底部" : "已到顶部";
         else if (same.length && same.every((c) => c.position == null) && same.some((c) => c.companyOrderPresent)) result = "已同步，位置待确认";
         else if (same.length && same.every((c) => c.position == null)) result = "盘口暂未同步";
-        else if (same.length) result = "仍在非顶部";
+        else if (same.length) result = isAsk ? "仍在非底部" : "仍在非顶部";
         return { ...old, result, current };
       });
     }
 
     function resultClass(text) {
-      if (text === "已到顶部" || text === "已完成" || text.includes("新顶部 BID 替代")) return "ok";
+      if (text === "已到顶部" || text === "已到底部" || text === "已完成" || text.includes("新顶部 BID 替代") || text.includes("新底部 ASK 替代")) return "ok";
       if (text.includes("已同步") || text.includes("同步中") || text.includes("新挂单")) return "partial";
-      if (text.includes("非顶部") || text.includes("消失")) return "warn";
+      if (text.includes("非顶部") || text.includes("非底部") || text.includes("消失")) return "warn";
       if (text.includes("暂未同步")) return "warn";
       if (text.includes("部分成交")) return "partial";
       return "missing";
@@ -725,12 +760,12 @@
       $("userLabel").textContent = state.user || "—";
       $("syncLabel").textContent = state.lastSync ? stamp(state.lastSync) : "—";
       $("snapshotLabel").textContent = state.previous?.savedAt ? stamp(state.previous.savedAt) : "第一次刷新";
-      $("completedCount").textContent = fmt(state.completed.length);
-      $("openCount").textContent = fmt(state.openBids.length);
-      $("notTopCount").textContent = fmt(state.checks.filter((x) => x.position > 1).length);
-      $("topCount").textContent = fmt(state.checks.filter((x) => x.position === 1).length);
-      $("rebidCount").textContent = fmt(state.rebidResults.filter((x) => x.result === "已到顶部").length);
-      $("rebidMeta").textContent = state.previous?.checks ? `上次记录 ${state.previous.checks.filter((x) => x.position > 1).length} 条非顶部 BID` : "需要两次刷新后才有对比";
+      const priorNonBest = state.previous?.checks?.filter((x) => x.position > 1) || [];
+      const priorBids = priorNonBest.filter((x) => String(x.side || "BUY").toUpperCase() === "BUY").length;
+      const priorAsks = priorNonBest.filter((x) => String(x.side || "").toUpperCase() === "SELL").length;
+      $("rebidMeta").textContent = state.previous?.checks
+        ? `上次记录 ${priorBids} 条非顶部 BID / ${priorAsks} 条非底部 ASK`
+        : "需要两次刷新后才有对比";
       renderFilters();
       renderRebid(); renderChanges(); renderChecks();
     }
@@ -742,6 +777,10 @@
         ${EXCHANGES.map((exchange) => `<label class="cx-choice"><input type="checkbox" data-exchange="${exchange}" ${state.exchangeFilter.has(exchange) ? "checked" : ""}>${exchange}</label>`).join("")}`;
       $("changeSideOptions").innerHTML = CHANGE_SIDES.map((side) => `
         <label class="cx-choice${side.value === "ALL" ? " cx-choice--all" : ""}"><input type="checkbox" data-change-side="${side.value}" ${state.changeSideFilter === side.value ? "checked" : ""}>${side.label}</label>`).join("");
+      $("rebidSideOptions").innerHTML = ORDER_SIDES.map((side) => `
+        <label class="cx-choice${side.value === "ALL" ? " cx-choice--all" : ""}"><input type="checkbox" data-order-side="${side.value}" ${state.rebidSideFilter === side.value ? "checked" : ""}>${side.label}</label>`).join("");
+      $("checkSideOptions").innerHTML = ORDER_SIDES.map((side) => `
+        <label class="cx-choice${side.value === "ALL" ? " cx-choice--all" : ""}"><input type="checkbox" data-order-side="${side.value}" ${state.checkSideFilter === side.value ? "checked" : ""}>${side.label}</label>`).join("");
       renderMaterialFilter();
     }
 
@@ -823,16 +862,20 @@
 
     function renderRebid() {
       const byTicker = tickerExchangeMap();
-      const rows = state.rebidResults.filter((row) => !isMaterialBlacklisted(row, byTicker));
+      const sideRows = state.rebidSideFilter === "ALL"
+        ? state.rebidResults
+        : state.rebidResults.filter((row) => String(row.side || "").toUpperCase() === state.rebidSideFilter);
+      const rows = sideRows.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
-        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${c?.position ?? "—"}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td>${sideChip(row.side)}</td><td class="num position-highlight group-start">${c?.position ?? "—"}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td></tr>`;
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = rows.length > 0;
       if (!state.previous?.checks) empty.textContent = "上一次快照没有记录盘口位置；本次刷新已开始记录，下一次刷新即可比较。";
-      else if (!state.rebidResults.length) empty.textContent = "上次快照没有非顶部 BID。";
-      else if (!rows.length) empty.textContent = `当前 ${state.rebidResults.length} 条记录都被材料黑名单隐藏。`;
+      else if (!state.rebidResults.length) empty.textContent = "上次快照没有非顶部 BID 或非底部 ASK。";
+      else if (!sideRows.length) empty.textContent = "当前方向筛选下没有记录。";
+      else if (!rows.length) empty.textContent = `当前 ${sideRows.length} 条记录都被材料黑名单隐藏。`;
     }
 
     function renderChanges() {
@@ -850,36 +893,39 @@
 
     function renderChecks() {
       const rows = state.checks
+        .filter((row) => state.checkSideFilter === "ALL" || String(row.side || "").toUpperCase() === state.checkSideFilter)
         .filter((row) => state.exchangeFilter.has(String(row.exchange || "").toUpperCase()))
         .sort((a, b) => {
         const rank = (x) => x.position > 1 ? 0 : x.position == null ? 1 : 2;
         return rank(a) - rank(b) || (a.ticker + a.exchange).localeCompare(b.ticker + b.exchange);
       });
       $("checkBody").innerHTML = rows.map((row) => {
+        const isAsk = String(row.side || "").toUpperCase() === "SELL";
         let status = "盘口暂未同步";
-        if (row.position === 1) status = row.isNewOrder ? "新挂单 · 顶部" : "顶部";
-        else if (row.position > 1) status = row.isNewOrder ? "新挂单 · 非顶部" : "非顶部";
+        if (row.position === 1) status = row.isNewOrder ? `新挂单 · ${isAsk ? "底部" : "顶部"}` : (isAsk ? "底部" : "顶部");
+        else if (row.position > 1) status = row.isNewOrder ? `新挂单 · ${isAsk ? "非底部" : "非顶部"}` : (isAsk ? "非底部" : "非顶部");
         else if (row.companyOrderPresent) status = "已同步，位置待确认";
         else if (row.isNewOrder) status = "新挂单 · 盘口暂未同步";
         const spreadClass = row.spread == null ? "" : row.spread < 0 ? "negative" : "positive";
-        const statusClass = `result ${resultClass(status)}${status.includes("非顶部") ? " status-non-top" : ""}`;
-        return `<tr><td><span class="${statusClass}">${status}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
+        const statusClass = `result ${resultClass(status)}${status.includes("非顶部") || status.includes("非底部") ? " status-non-top" : ""}`;
+        return `<tr><td><span class="${statusClass}">${status}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td>${sideChip(row.side)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
-      if (!state.exchangeFilter.size) empty.textContent = "未选择任何交易所，因此不显示 BID。";
-      else if (!state.openBids.length) empty.textContent = "当前没有未完成 BID。";
+      if (!state.exchangeFilter.size) empty.textContent = "未选择任何交易所，因此不显示订单。";
+      else if (!state.openBids.length && !state.openAsks.length) empty.textContent = "当前没有未完成订单。";
+      else if (state.checkSideFilter === "BUY" && !state.openBids.length) empty.textContent = "当前没有未完成 BID。";
+      else if (state.checkSideFilter === "SELL" && !state.openAsks.length) empty.textContent = "当前没有未完成 ASK。";
       else if (!state.checks.length) empty.textContent = "盘口读取失败或没有可显示结果。";
-      else if (!rows.length) empty.textContent = "当前交易所筛选下没有未完成 BID。";
-      else empty.textContent = "当前没有可显示的未完成 BID。";
+      else if (!rows.length) empty.textContent = "当前方向或交易所筛选下没有未完成订单。";
+      else empty.textContent = "当前没有可显示的未完成订单。";
     }
 
     function resetView() {
-      state.previous = null; state.orders = []; state.openBids = []; state.checks = []; state.completed = []; state.changes = []; state.rebidResults = []; state.user = ""; state.companyCode = ""; state.lastSync = null;
+      state.previous = null; state.orders = []; state.openBids = []; state.openAsks = []; state.checks = []; state.completed = []; state.changes = []; state.rebidResults = []; state.user = ""; state.companyCode = ""; state.lastSync = null;
       $("rebidBody").innerHTML = ""; $("changeBody").innerHTML = ""; $("checkBody").innerHTML = "";
       $("rebidEmpty").hidden = false; $("changeEmpty").hidden = false; $("checkEmpty").hidden = false;
       $("rebidEmpty").textContent = "尚未刷新 FIO。"; $("changeEmpty").textContent = "尚未刷新 FIO。"; $("checkEmpty").textContent = "尚未刷新 FIO。";
-      $("completedCount").textContent = "—"; $("openCount").textContent = "—"; $("notTopCount").textContent = "—"; $("topCount").textContent = "—"; $("rebidCount").textContent = "—";
       $("userLabel").textContent = "—"; $("syncLabel").textContent = "—"; $("snapshotLabel").textContent = "—";
       renderFilters();
       setStatus("未连接 FIO");
@@ -899,8 +945,9 @@
         state.orders = normalizeOrders(payload);
         state.previous = loadSnapshot(auth);
         state.openBids = state.orders.filter((o) => o.isOpen && o.side === "BUY");
-        setStatus("盘口同步中…");
-        state.checks = await checkBids(state.openBids);
+        state.openAsks = state.orders.filter((o) => o.isOpen && o.side === "SELL");
+        setStatus("订单盘口同步中…");
+        state.checks = await checkOrders([...state.openBids, ...state.openAsks]);
         if (state.checks.some((check) => check.position == null)) {
           state.companyCode = await resolveCompanyCode(key, auth);
           state.checks = await applyCompanyFallback(state.checks, state.companyCode);
@@ -917,7 +964,11 @@
         state.rebidResults = rebidResults(state.previous?.checks || [], state.checks);
         render();
         saveSnapshot(auth, state.orders, state.checks, state.lastSync);
-        toast(state.previous ? `巡检完成：${state.completed.length} 条完成/消失，${state.checks.filter((x) => x.position > 1).length} 条非顶 BID` : "已建立 BID 巡检基线，下一次刷新开始比较");
+        const nonTop = state.checks.filter((x) => x.side === "BUY" && x.position > 1).length;
+        const nonBottom = state.checks.filter((x) => x.side === "SELL" && x.position > 1).length;
+        toast(state.previous
+          ? `巡检完成：${state.completed.length} 条完成/消失，${nonTop} 条非顶 BID，${nonBottom} 条非底 ASK`
+          : "已建立 BID / ASK 巡检基线，下一次刷新开始比较");
       } catch (error) {
         setStatus("读取失败", "error");
         toast("FIO 读取失败：" + error.message, true);
@@ -966,6 +1017,24 @@
       saveChangeSideFilter();
       renderFilters();
       renderChanges();
+    });
+
+    $("rebidSideOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-order-side]");
+      if (!input) return;
+      state.rebidSideFilter = input.checked ? input.dataset.orderSide : "ALL";
+      saveOrderSideFilter(REBID_SIDE_FILTER_STORAGE, state.rebidSideFilter);
+      renderFilters();
+      renderRebid();
+    });
+
+    $("checkSideOptions").addEventListener("change", (event) => {
+      const input = event.target.closest("input[data-order-side]");
+      if (!input) return;
+      state.checkSideFilter = input.checked ? input.dataset.orderSide : "ALL";
+      saveOrderSideFilter(CHECK_SIDE_FILTER_STORAGE, state.checkSideFilter);
+      renderFilters();
+      renderChecks();
     });
 
     $("materialOptions").addEventListener("change", (event) => {
