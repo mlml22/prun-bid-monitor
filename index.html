@@ -122,17 +122,14 @@
     .table-check .col-initial { width: 14%; }
     .table-check .col-my-bid { width: 13%; }
     .table-check .col-spread { width: 20%; }
-    th.initial-quantity, td.initial-quantity {
-      color: #d8edff; background: rgba(105, 181, 235, 0.16);
-    }
-    th.position-highlight, td.position-highlight {
-      color: #ffd7b0; background: rgba(240, 163, 94, 0.16);
-    }
-    th.material-highlight, td.material-highlight {
-      color: #ffd1d1; background: rgba(239, 123, 123, 0.16);
+    th.initial-quantity, td.initial-quantity { color: #8fc9ff; }
+    th.position-highlight, td.position-highlight { color: #ffc078; }
+    .material-tag {
+      display: inline-flex; min-width: 52px; align-items: center; justify-content: center;
+      padding: 2px 7px; color: var(--material-fg, #f0f0f0); background: var(--material-bg, #59606b);
+      border-radius: 3px; font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: 0.02em;
     }
     .num { padding-inline: 0.55rem 0.75rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .ticker { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
     .exchange { display: inline-flex; padding: 0.17rem 0.35rem; border: 1px solid var(--line); border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
     .exchange.ex-ai1 { color: #ffb36d; background: rgba(240,163,94,0.14); border-color: rgba(240,163,94,0.38); }
     .exchange.ex-ic1 { color: #89dfa8; background: rgba(134,214,165,0.13); border-color: rgba(134,214,165,0.34); }
@@ -146,6 +143,10 @@
     .result { display: inline-flex; padding: 0.17rem 0.35rem; border-radius: 3px; font-size: 10px; white-space: nowrap; }
     .result.ok { color: var(--green); background: rgba(131,198,154,0.1); }
     .result.warn { color: var(--orange); background: rgba(216,163,75,0.12); }
+    .result.status-non-top {
+      color: #ffae32; background: rgba(255, 157, 42, 0.2);
+      border: 1px solid rgba(255, 174, 50, 0.35); font-weight: 700;
+    }
     .result.partial { color: var(--blue); background: rgba(131,169,216,0.1); }
     .result.missing { color: var(--muted); background: rgba(255,255,255,0.05); }
     .positive { color: var(--green); }
@@ -304,7 +305,7 @@
         </div>
       </div>
       <div class="table-card">
-        <div class="table-scroll"><table class="table-check"><colgroup><col class="col-status"><col class="col-material"><col class="col-exchange"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"><col class="col-spread"></colgroup><thead><tr><th>状态</th><th class="material-highlight">材料</th><th>交易所</th><th class="num position-highlight group-start">队列位置</th><th class="num">剩余数量</th><th class="num initial-quantity">初始数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th></tr></thead><tbody id="checkBody"></tbody></table></div>
+        <div class="table-scroll"><table class="table-check"><colgroup><col class="col-status"><col class="col-material"><col class="col-exchange"><col class="col-position"><col class="col-remaining"><col class="col-initial"><col class="col-my-bid"><col class="col-spread"></colgroup><thead><tr><th>状态</th><th>材料</th><th>交易所</th><th class="num position-highlight group-start">队列位置</th><th class="num">剩余数量</th><th class="num initial-quantity">初始数量</th><th class="num">我的 BID</th><th class="num">ASK-BID 价差</th></tr></thead><tbody id="checkBody"></tbody></table></div>
         <div class="empty" id="checkEmpty">当前没有未完成 BID。</div>
       </div>
     </section>
@@ -318,6 +319,7 @@
     const SNAPSHOT_PREFIX = "prun-bid-monitor:snapshot:";
     const EXCHANGE_FILTER_STORAGE = "prun-bid-monitor:exchange-filter:v1";
     const MATERIAL_BLACKLIST_STORAGE = "prun-bid-monitor:material-blacklist:v2";
+    const MATERIAL_CATEGORIES_STORAGE = "prun-bid-monitor:material-categories:v1";
     const CHANGE_SIDE_FILTER_STORAGE = "prun-bid-monitor:change-side-filter:v1";
     const FIO_BASE = "https://rest.fnar.net";
     const APP_HEADER = "prun-bid-monitor-v1";
@@ -328,9 +330,47 @@
       { value: "SELL", label: "只看 ASK 变化" }
     ];
     const CHECK_RETRY_OFFSETS = [0, 1000, 3000, 6000, 10000, 15000];
+    const MATERIAL_CATEGORY_COLORS = {
+      "agricultural products": ["#0a4708", "#f0f0f0"],
+      "alloys": ["#946537", "#f0f0f0"],
+      "chemicals": ["#d04774", "#f0f0f0"],
+      "construction materials": ["#3174ec", "#f0f0f0"],
+      "construction parts": ["#426684", "#f0f0f0"],
+      "construction prefabs": ["#28377b", "#f0f0f0"],
+      "consumable bundles": ["#57232a", "#f0f0f0"],
+      "consumables (basic)": ["#ba363c", "#f0f0f0"],
+      "consumables (luxury)": ["#680000", "#f0f0f0"],
+      "drones": ["#a54d2b", "#f0f0f0"],
+      "electronic devices": ["#6f2dac", "#f0f0f0"],
+      "electronic parts": ["#7447d0", "#f0f0f0"],
+      "electronic pieces": ["#906bd6", "#f0f0f0"],
+      "electronic systems": ["#4c3365", "#f0f0f0"],
+      "elements": ["#564739", "#f0f0f0"],
+      "energy systems": ["#2e5740", "#f0f0f0"],
+      "fuels": ["#6ba23c", "#16181d"],
+      "gases": ["#198284", "#f0f0f0"],
+      "infrastructure": ["#252551", "#f0f0f0"],
+      "liquids": ["#6098c3", "#16181d"],
+      "medical equipment": ["#6ec36e", "#16181d"],
+      "metals": ["#4f4f4f", "#f0f0f0"],
+      "minerals": ["#b28a62", "#16181d"],
+      "ores": ["#6b707a", "#f0f0f0"],
+      "plastics": ["#791f62", "#f0f0f0"],
+      "ship engines": ["#b24219", "#f0f0f0"],
+      "ship kits": ["#b26d19", "#f0f0f0"],
+      "ship parts": ["#b27c19", "#f0f0f0"],
+      "ship shields": ["#d98c21", "#16181d"],
+      "software components": ["#a19248", "#16181d"],
+      "software systems": ["#554e1e", "#f0f0f0"],
+      "software tools": ["#9a7b2c", "#f0f0f0"],
+      "textiles": ["#6b733a", "#f0f0f0"],
+      "unit prefabs": ["#363435", "#f0f0f0"],
+      "utility": ["#baada1", "#16181d"]
+    };
     const state = {
       previous: null, orders: [], openBids: [], checks: [], completed: [], changes: [], rebidResults: [],
       user: "", companyCode: "", lastSync: null,
+      materialCategories: loadMaterialCategories(),
       exchangeFilter: new Set(loadExchangeFilter()), materialBlacklist: new Set(loadMaterialBlacklist()), changeSideFilter: loadChangeSideFilter()
     };
 
@@ -341,6 +381,12 @@
     const price = (value) => new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(num(value));
     const exchangeClass = (code) => ({ AI1: "ex-ai1", IC1: "ex-ic1", NC1: "ex-nc1", CI1: "ex-ci1", CI2: "ex-ci2", NC2: "ex-nc2" }[String(code || "").toUpperCase()] || "ex-unknown");
     const exchangeChip = (code) => `<span class="exchange ${exchangeClass(code)}">${esc(code)}</span>`;
+    const materialTag = (ticker) => {
+      const code = String(ticker || "?").toUpperCase();
+      const category = state.materialCategories.get(code) || "";
+      const [background, foreground] = MATERIAL_CATEGORY_COLORS[category] || ["#59606b", "#f0f0f0"];
+      return `<span class="material-tag" title="${esc(category || "unknown category")}" style="--material-bg: ${background}; --material-fg: ${foreground};">${esc(code)}</span>`;
+    };
     const stamp = (value) => value ? new Date(value).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 
     function toast(text, error = false) {
@@ -400,6 +446,40 @@
 
     function saveChangeSideFilter() {
       try { localStorage.setItem(CHANGE_SIDE_FILTER_STORAGE, state.changeSideFilter); } catch { /* ignore storage errors */ }
+    }
+
+    function loadMaterialCategories() {
+      try {
+        const value = JSON.parse(localStorage.getItem(MATERIAL_CATEGORIES_STORAGE) || "{}");
+        if (!value || typeof value !== "object" || Array.isArray(value)) return new Map();
+        return new Map(Object.entries(value).map(([ticker, category]) => [
+          String(ticker).toUpperCase(),
+          String(category).toLowerCase()
+        ]));
+      } catch { return new Map(); }
+    }
+
+    function saveMaterialCategories() {
+      try {
+        localStorage.setItem(MATERIAL_CATEGORIES_STORAGE, JSON.stringify(Object.fromEntries(state.materialCategories)));
+      } catch { /* ignore storage errors */ }
+    }
+
+    async function loadMaterialCatalog() {
+      try {
+        const materials = await fioPublic("/material/allmaterials");
+        if (!Array.isArray(materials) || !materials.length) return;
+        const categories = new Map();
+        for (const material of materials) {
+          const ticker = String(material?.Ticker || "").toUpperCase();
+          const category = String(material?.CategoryName || "").trim().toLowerCase();
+          if (ticker && category) categories.set(ticker, category);
+        }
+        if (categories.size) {
+          state.materialCategories = categories;
+          saveMaterialCategories();
+        }
+      } catch { /* keep cached categories and use neutral fallback for unknown materials */ }
     }
 
     function loadSnapshot(user) {
@@ -746,7 +826,7 @@
       const rows = state.rebidResults.filter((row) => !isMaterialBlacklisted(row, byTicker));
       $("rebidBody").innerHTML = rows.map((row) => {
         const c = row.current;
-        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${c?.position ?? "—"}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td></tr>`;
+        return `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${c?.position ?? "—"}</td><td class="num">${c ? fmt(c.remaining) : "—"}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(c?.limit ?? row.limit)} <span class="muted">${esc(c?.currency ?? row.currency)}</span></td></tr>`;
       }).join("");
       const empty = $("rebidEmpty");
       empty.hidden = rows.length > 0;
@@ -760,7 +840,7 @@
       const rows = state.changeSideFilter === "ALL"
         ? allRows
         : allRows.filter((row) => String(row.side || "").toUpperCase() === state.changeSideFilter);
-      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td class="ticker">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num group-start">${fmt(row.currentRemaining)}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td></tr>`).join("");
+      $("changeBody").innerHTML = rows.map((row) => `<tr><td><span class="result ${resultClass(row.result)}">${esc(row.result)}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td><span class="side ${row.side === "BUY" ? "buy" : "sell"}">${row.side === "BUY" ? "BID" : "ASK"}</span></td><td class="num group-start">${fmt(row.currentRemaining)}</td><td class="num initial-quantity">${fmt(row.initial ?? row.remaining)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td></tr>`).join("");
       const empty = $("changeEmpty");
       empty.hidden = rows.length > 0;
       if (!state.previous) empty.textContent = "第一次刷新只建立基线，不会产生对比结果。";
@@ -782,7 +862,8 @@
         else if (row.companyOrderPresent) status = "已同步，位置待确认";
         else if (row.isNewOrder) status = "新挂单 · 盘口暂未同步";
         const spreadClass = row.spread == null ? "" : row.spread < 0 ? "negative" : "positive";
-        return `<tr><td><span class="result ${resultClass(status)}">${status}</span></td><td class="ticker material-highlight">${esc(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
+        const statusClass = `result ${resultClass(status)}${status.includes("非顶部") ? " status-non-top" : ""}`;
+        return `<tr><td><span class="${statusClass}">${status}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
@@ -813,6 +894,7 @@
         if (!auth) throw new Error("FIO 没有返回用户名");
         state.user = auth;
         state.lastSync = Date.now();
+        await loadMaterialCatalog();
         const payload = await fio(`/cxos/${encodeURIComponent(auth)}`, key);
         state.orders = normalizeOrders(payload);
         state.previous = loadSnapshot(auth);
