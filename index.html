@@ -248,6 +248,7 @@
         <span>最后刷新：<strong id="syncLabel">—</strong></span>
         <span>上次快照：<strong id="snapshotLabel">—</strong></span>
         <span>ACT 扩展：<strong id="extensionLabel">未连接</strong></span>
+        <span>游戏定位：<strong id="gameSyncLabel">等待</strong></span>
       </div>
     </section>
 
@@ -389,6 +390,7 @@
       rebidSideFilter: loadOrderSideFilter(REBID_SIDE_FILTER_STORAGE),
       checkSideFilter: loadOrderSideFilter(CHECK_SIDE_FILTER_STORAGE)
     };
+    let currentGameRequestId = "";
 
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]));
@@ -415,6 +417,18 @@
         if (!label) return;
         label.textContent = "已连接";
         label.style.color = "var(--green)";
+        if ($("gameSyncLabel")?.textContent === "等待") $("gameSyncLabel").textContent = "等待刷新";
+      });
+      window.addEventListener("prun-bid-monitor:game-positions", (event) => {
+        let detail = event.detail;
+        if (!detail?.results) {
+          try {
+            detail = JSON.parse(document.documentElement?.dataset?.pbmGameResults || "null");
+          } catch {
+            detail = null;
+          }
+        }
+        applyGamePositionResults(detail);
       });
     }
 
@@ -545,7 +559,9 @@
           bookTimestamp: c.bookTimestamp, bookTimestampMs: c.bookTimestampMs,
           bookSnapshotBeforeOrder: c.bookSnapshotBeforeOrder, bookError: c.bookError,
           narrowPriceBandLow: c.narrowPriceBandLow, narrowPriceBandHigh: c.narrowPriceBandHigh,
-          widePriceBandLow: c.widePriceBandLow, widePriceBandHigh: c.widePriceBandHigh
+          widePriceBandLow: c.widePriceBandLow, widePriceBandHigh: c.widePriceBandHigh,
+          fioPosition: c.fioPosition, fioTopBid: c.fioTopBid, fioTopAsk: c.fioTopAsk,
+          gameReceivedAt: c.gameReceivedAt, gameError: c.gameError
         }))
       };
       try { localStorage.setItem(snapshotKey(user), JSON.stringify(payload)); } catch { /* ignore storage errors */ }
@@ -899,7 +915,7 @@
 
     function resultClass(text) {
       if (text === "已到顶部" || text === "已到底部" || text === "已完成" || text.includes("新顶部 BID 替代") || text.includes("新底部 ASK 替代")) return "ok";
-      if (text.includes("公司匹配") || text.includes("公司档位存在") || text.includes("位置待确认")) return "partial";
+      if (text.includes("公司匹配") || text.includes("公司档位存在") || text.includes("位置待确认") || text.includes("游戏确认")) return "partial";
       if (text.includes("快照早于") || text.includes("未收录") || text.includes("读取失败")) return "warn";
       if (text.includes("已同步") || text.includes("同步中") || text.includes("新挂单")) return "partial";
       if (text.includes("非顶部") || text.includes("非底部") || text.includes("消失")) return "warn";
@@ -925,6 +941,13 @@
       const company = row.companyCode || "公司";
 
       if (row.position != null) {
+        if (row.matchSource === "game-book") {
+          return {
+            status: `${prefix}${positionText} · 游戏确认`,
+            detail: `浏览器插件 · 游戏订单本 ${timeOnly(row.gameReceivedAt)}`,
+            tone: "partial"
+          };
+        }
         if (row.matchSource === "book-company") {
           return {
             status: `${prefix}${positionText} · 公司匹配`,
@@ -943,6 +966,13 @@
         return {
           status: `${prefix}公司订单候选不唯一`,
           detail: `订单本中有 ${row.companyBookCandidateCount} 笔 ${company} 同价同量订单`,
+          tone: "warn"
+        };
+      }
+      if (row.gameError) {
+        return {
+          status: `${prefix}游戏订单本未确认`,
+          detail: row.gameError,
           tone: "warn"
         };
       }
@@ -1168,16 +1198,69 @@
       $("rebidBody").innerHTML = ""; $("changeBody").innerHTML = ""; $("checkBody").innerHTML = "";
       $("rebidEmpty").hidden = false; $("changeEmpty").hidden = false; $("checkEmpty").hidden = false;
       $("rebidEmpty").textContent = "尚未刷新 FIO。"; $("changeEmpty").textContent = "尚未刷新 FIO。"; $("checkEmpty").textContent = "尚未刷新 FIO。";
-      $("userLabel").textContent = "—"; $("syncLabel").textContent = "—"; $("snapshotLabel").textContent = "—";
+      $("userLabel").textContent = "—"; $("syncLabel").textContent = "—"; $("snapshotLabel").textContent = "—"; $("gameSyncLabel").textContent = "等待";
       renderFilters();
       setStatus("未连接 FIO");
     }
 
+    function applyGamePositionResults(detail) {
+      if (!detail || detail.requestId !== currentGameRequestId) return;
+      const label = $("gameSyncLabel");
+      if (detail.skipped) {
+        if (label) label.textContent = detail.error || "扩展自动同步已关闭";
+        return;
+      }
+      if (detail.error) {
+        if (label) label.textContent = `失败：${detail.error}`;
+        return;
+      }
+
+      const resultById = new Map((detail.results || []).map((result) => [String(result.orderId), result]));
+      let confirmed = 0;
+      state.checks = state.checks.map((check) => {
+        const result = resultById.get(String(check.id));
+        if (!result) return check;
+        if (!result.ok) {
+          return { ...check, gameError: result.error || "游戏订单本未确认", gameReceivedAt: result.receivedAt || null };
+        }
+        confirmed += 1;
+        const topBid = Number.isFinite(Number(result.topBid)) ? Number(result.topBid) : null;
+        const topAsk = Number.isFinite(Number(result.topAsk)) ? Number(result.topAsk) : null;
+        return {
+          ...check,
+          fioPosition: check.position,
+          fioTopBid: check.topBid,
+          fioTopAsk: check.topAsk,
+          position: result.position,
+          topBid,
+          topAsk,
+          spread: topBid == null || topAsk == null ? null : topAsk - topBid,
+          matchSource: "game-book",
+          gameReceivedAt: result.receivedAt || null,
+          gameError: ""
+        };
+      });
+      state.rebidResults = rebidResults(
+        state.previous?.checks || [],
+        state.checks,
+        state.previous?.orders || [],
+        Boolean(state.previous?.checks)
+      );
+      if (label) label.textContent = `游戏订单本已确认 ${confirmed}/${resultById.size}`;
+      render();
+      if (state.user) saveSnapshot(state.user, state.orders, state.checks, state.lastSync);
+    }
+
     function publishExtensionSnapshot() {
       if (typeof window === "undefined" || typeof CustomEvent !== "function") return;
+      const anomalies = state.checks.filter((check) => check.position == null || check.position > 1);
+      const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+      currentGameRequestId = requestId;
       const detail = {
         protocol: "prun-bid-monitor:snapshot:v1",
         generatedAt: state.lastSync || Date.now(),
+        requestId,
+        requestGamePositions: anomalies.length > 0,
         user: state.user,
         companyCode: state.companyCode,
         materialCategories: Object.fromEntries(state.materialCategories),
@@ -1197,11 +1280,15 @@
           widePriceBandLow: check.widePriceBandLow, widePriceBandHigh: check.widePriceBandHigh
         }))
       };
+      const gameSyncLabel = $("gameSyncLabel");
+      if (gameSyncLabel) {
+        gameSyncLabel.textContent = anomalies.length ? "等待扩展读取游戏订单本" : "无需定位";
+      }
       if (document.documentElement?.dataset) {
         document.documentElement.dataset.pbmSnapshot = JSON.stringify(detail);
       }
       window.dispatchEvent(new CustomEvent("prun-bid-monitor:snapshot", {
-        detail: { protocol: detail.protocol, generatedAt: detail.generatedAt }
+        detail: { protocol: detail.protocol, generatedAt: detail.generatedAt, requestId }
       }));
     }
 
