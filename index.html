@@ -115,7 +115,7 @@
     .table-change .col-remaining { width: 20%; }
     .table-change .col-initial { width: 20%; }
     .table-change .col-limit { width: 19%; }
-    .table-check .col-status { width: 11%; }
+    .table-check .col-status { width: 15%; }
     .table-check .col-material { width: 8%; }
     .table-check .col-exchange { width: 8%; }
     .table-check .col-direction { width: 7%; }
@@ -123,7 +123,7 @@
     .table-check .col-remaining { width: 13%; }
     .table-check .col-initial { width: 13%; }
     .table-check .col-my-bid { width: 12%; }
-    .table-check .col-spread { width: 20%; }
+    .table-check .col-spread { width: 16%; }
     th.initial-quantity, td.initial-quantity { color: #8fc9ff; }
     th.position-highlight, td.position-highlight { color: #ffc078; }
     .material-tag {
@@ -151,6 +151,8 @@
     }
     .result.partial { color: var(--blue); background: rgba(131,169,216,0.1); }
     .result.missing { color: var(--muted); background: rgba(255,255,255,0.05); }
+    .check-status { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.25; }
+    .check-status__detail { color: var(--muted); font-size: 10px; line-height: 1.35; white-space: normal; }
     .positive { color: var(--green); }
     .negative { color: var(--red); }
     .muted { color: var(--muted); }
@@ -308,7 +310,7 @@
       </div>
     </section>
 
-    <p class="note"><strong>口径：</strong>BID 的“顶部”指 FIO BuyingOrders 的第一条，并按从上往下编号；ASK 的“底部”指 SellingOrders 中最低卖价，并按从下往上编号。ASK-BID 价差取当前最优卖价减最优买价。新订单先进行短时盘口同步；同价订单的精确队列位置可能待确认。</p>
+    <p class="note"><strong>口径：</strong>BID 的“顶部”指 FIO BuyingOrders 的第一条，并按从上往下编号；ASK 的“底部”指 SellingOrders 中最低卖价，并按从下往上编号。ASK-BID 价差取当前最优卖价减最优买价。公开订单本缺少 OrderId 时，会按公司代码、方向、限价和剩余数量再次匹配；公司订单接口只能确认价格档位，不能恢复精确名次。FIO 快照早于订单创建时会单独标明。</p>
     <footer class="footer">PRUN 挂单巡检 · FIO READ ONLY · LOCAL SNAPSHOT · DARK MARKET UI</footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -527,7 +529,11 @@
         checks: checks.map((c) => ({
           id: c.id, ticker: c.ticker, exchange: c.exchange, side: c.side, remaining: c.remaining,
           limit: c.limit, currency: c.currency, position: c.position, topBid: c.topBid, topAsk: c.topAsk,
-          spread: c.spread, gap: c.gap, companyOrderPresent: c.companyOrderPresent, isNewOrder: c.isNewOrder
+          spread: c.spread, gap: c.gap, companyOrderPresent: c.companyOrderPresent, isNewOrder: c.isNewOrder,
+          matchSource: c.matchSource, matchedBookOrderId: c.matchedBookOrderId,
+          companyBookCandidateCount: c.companyBookCandidateCount, companyCode: c.companyCode,
+          bookTimestamp: c.bookTimestamp, bookTimestampMs: c.bookTimestampMs,
+          bookSnapshotBeforeOrder: c.bookSnapshotBeforeOrder, bookError: c.bookError
         }))
       };
       try { localStorage.setItem(snapshotKey(user), JSON.stringify(payload)); } catch { /* ignore storage errors */ }
@@ -592,8 +598,9 @@
       return /^[A-Z0-9]{1,4}$/.test(fallback) ? fallback : "";
     }
 
-    async function fetchCompanyOrders(companyCode) {
-      const data = await fioPublic(`/exchange/orders/${encodeURIComponent(companyCode)}`);
+    async function fetchCompanyOrders(companyCode, exchange = "") {
+      const suffix = exchange ? `/${encodeURIComponent(exchange)}` : "";
+      const data = await fioPublic(`/exchange/orders/${encodeURIComponent(companyCode)}${suffix}`);
       return Array.isArray(data) ? data : Array.isArray(data?.Orders) ? data.Orders : [];
     }
 
@@ -608,16 +615,126 @@
       });
     }
 
-    async function applyCompanyFallback(checks, companyCode) {
-      if (!companyCode || !checks.some((check) => check.position == null)) return checks;
-      try {
-        const companyOrders = await fetchCompanyOrders(companyCode);
-        return checks.map((check) => check.position != null
-          ? check
-          : { ...check, companyOrderPresent: companyHasMatchingOrder(companyOrders, check) });
-      } catch {
-        return checks;
+    function sortedBookOrders(book, side) {
+      return (Array.isArray(side === "SELL" ? book?.SellingOrders : book?.BuyingOrders)
+        ? [...(side === "SELL" ? book.SellingOrders : book.BuyingOrders)]
+        : []).sort((a, b) => side === "SELL"
+          ? num(a.ItemCost) - num(b.ItemCost)
+          : num(b.ItemCost) - num(a.ItemCost));
+    }
+
+    function applyBookMatch(check, book, companyCode) {
+      const isBuy = String(check.side || "BUY").toUpperCase() !== "SELL";
+      const bids = sortedBookOrders(book, "BUY");
+      const asks = sortedBookOrders(book, "SELL");
+      const bookOrders = isBuy ? bids : asks;
+      const topBid = bids[0] ? num(bids[0].ItemCost) : null;
+      const topAsk = asks[0] ? num(asks[0].ItemCost) : null;
+      const exactAt = bookOrders.findIndex((order) => String(order.OrderId) === String(check.id));
+      let at = exactAt;
+      let matchSource = exactAt >= 0 ? "book-id" : "";
+      let companyBookCandidateCount = 0;
+      let matchedBookOrderId = exactAt >= 0 ? String(bookOrders[exactAt].OrderId || "") : "";
+
+      if (at < 0 && companyCode) {
+        const candidates = bookOrders
+          .map((order, index) => ({ order, index }))
+          .filter(({ order }) =>
+            String(order.CompanyCode || "").toUpperCase() === String(companyCode).toUpperCase()
+            && Math.abs(num(order.ItemCost) - num(check.limit)) < 0.0001
+            && Math.abs(num(order.ItemCount) - num(check.remaining)) < 0.0001
+          );
+        companyBookCandidateCount = candidates.length;
+        if (candidates.length === 1) {
+          at = candidates[0].index;
+          matchSource = "book-company";
+          matchedBookOrderId = String(candidates[0].order.OrderId || "");
+        }
       }
+
+      const position = at >= 0 ? at + 1 : null;
+      const bookTimestampMs = Date.parse(book?.Timestamp || "");
+      return {
+        ...check,
+        position,
+        topBid,
+        topAsk,
+        spread: topBid == null || topAsk == null ? null : topAsk - topBid,
+        gap: isBuy
+          ? (topBid == null ? null : topBid - check.limit)
+          : (topAsk == null ? null : check.limit - topAsk),
+        isTop: isBuy && position === 1,
+        isBottom: !isBuy && position === 1,
+        matchSource,
+        matchedBookOrderId,
+        companyBookCandidateCount,
+        companyCode: companyCode || check.companyCode || "",
+        bookTimestamp: book?.Timestamp || null,
+        bookTimestampMs: Number.isFinite(bookTimestampMs) ? bookTimestampMs : null,
+        bookSnapshotBeforeOrder: Number.isFinite(bookTimestampMs)
+          && Number.isFinite(Number(check.createdAt))
+          && bookTimestampMs < Number(check.createdAt),
+        bookError: ""
+      };
+    }
+
+    async function applyCompanyFallback(checks, companyCode) {
+      const unresolved = checks.filter((check) => check.position == null);
+      if (!unresolved.length) return checks;
+
+      const groups = new Map();
+      for (const check of unresolved) {
+        const key = `${String(check.ticker || "").toUpperCase()}|${String(check.exchange || "").toUpperCase()}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(check);
+      }
+
+      const bookResults = new Map();
+      await mapLimit([...groups.keys()], 4, async (key) => {
+        const [ticker, exchange] = key.split("|");
+        try {
+          bookResults.set(key, { book: await fetchBook(ticker, exchange), error: "" });
+        } catch (error) {
+          bookResults.set(key, { book: null, error: error.message || "订单本读取失败" });
+        }
+      });
+
+      const exchanges = [...new Set(unresolved.map((check) => String(check.exchange || "").toUpperCase()))];
+      const companyOrderSets = [];
+      const companyErrors = [];
+      if (companyCode) {
+        await mapLimit([null, ...exchanges], 3, async (exchange) => {
+          try {
+            companyOrderSets.push(await fetchCompanyOrders(companyCode, exchange || ""));
+          } catch (error) {
+            companyErrors.push(error.message || "公司订单查询失败");
+          }
+        });
+      }
+      const companyOrders = companyOrderSets.flat();
+
+      return checks.map((check) => {
+        if (check.position != null) return check;
+        const key = `${String(check.ticker || "").toUpperCase()}|${String(check.exchange || "").toUpperCase()}`;
+        const result = bookResults.get(key);
+        const base = result?.book
+          ? applyBookMatch(check, result.book, companyCode)
+          : {
+              ...check,
+              companyCode: companyCode || "",
+              matchedBookOrderId: "",
+              companyBookCandidateCount: 0,
+              bookTimestamp: null,
+              bookTimestampMs: null,
+              bookSnapshotBeforeOrder: false,
+              bookError: result?.error || "订单本读取失败"
+            };
+        return {
+          ...base,
+          companyOrderPresent: companyCode ? companyHasMatchingOrder(companyOrders, base) : false,
+          companyLookupError: companyErrors[0] || ""
+        };
+      });
     }
 
     async function mapLimit(items, limit, fn) {
@@ -639,14 +756,13 @@
       if (!groups.size) return [];
 
       const build = (book, group) => {
-        const bids = (Array.isArray(book?.BuyingOrders) ? [...book.BuyingOrders] : [])
-          .sort((a, b) => num(b.ItemCost) - num(a.ItemCost));
-        const asks = (Array.isArray(book?.SellingOrders) ? [...book.SellingOrders] : [])
-          .sort((a, b) => num(a.ItemCost) - num(b.ItemCost));
+        const bids = sortedBookOrders(book, "BUY");
+        const asks = sortedBookOrders(book, "SELL");
         const topBidOrder = bids[0];
         const topAskOrder = asks[0];
         const topBid = topBidOrder ? num(topBidOrder.ItemCost) : null;
         const topAsk = topAskOrder ? num(topAskOrder.ItemCost) : null;
+        const bookTimestampMs = Date.parse(book?.Timestamp || "");
         return group.map((order) => {
           const bookOrders = order.side === "SELL" ? asks : bids;
           const at = bookOrders.findIndex((x) => String(x.OrderId) === String(order.id));
@@ -663,6 +779,15 @@
               : (topAsk == null ? null : order.limit - topAsk),
             isTop: isBuy && position === 1,
             isBottom: !isBuy && position === 1,
+            matchSource: position != null ? "book-id" : "",
+            matchedBookOrderId: position != null ? String(bookOrders[at].OrderId || "") : "",
+            companyBookCandidateCount: 0,
+            bookTimestamp: book?.Timestamp || null,
+            bookTimestampMs: Number.isFinite(bookTimestampMs) ? bookTimestampMs : null,
+            bookSnapshotBeforeOrder: Number.isFinite(bookTimestampMs)
+              && Number.isFinite(Number(order.createdAt))
+              && bookTimestampMs < Number(order.createdAt),
+            bookError: "",
             companyOrderPresent: false
           };
         });
@@ -684,7 +809,9 @@
               key,
               checks: group.map((order) => ({
                 ...order, position: null, topBid: null, topAsk: null, spread: null, gap: null,
-                isTop: false, isBottom: false, companyOrderPresent: false, bookError: error.message
+                isTop: false, isBottom: false, matchSource: "", matchedBookOrderId: "",
+                companyBookCandidateCount: 0, bookTimestamp: null, bookTimestampMs: null,
+                bookSnapshotBeforeOrder: false, companyOrderPresent: false, bookError: error.message
               }))
             };
           }
@@ -752,11 +879,81 @@
 
     function resultClass(text) {
       if (text === "已到顶部" || text === "已到底部" || text === "已完成" || text.includes("新顶部 BID 替代") || text.includes("新底部 ASK 替代")) return "ok";
+      if (text.includes("公司匹配") || text.includes("公司档位存在") || text.includes("位置待确认")) return "partial";
+      if (text.includes("快照早于") || text.includes("未收录") || text.includes("读取失败")) return "warn";
       if (text.includes("已同步") || text.includes("同步中") || text.includes("新挂单")) return "partial";
       if (text.includes("非顶部") || text.includes("非底部") || text.includes("消失")) return "warn";
       if (text.includes("暂未同步")) return "warn";
       if (text.includes("部分成交")) return "partial";
       return "missing";
+    }
+
+    function timeOnly(value) {
+      const ms = typeof value === "number" ? value : Date.parse(value || "");
+      if (!Number.isFinite(ms)) return "—";
+      return new Date(ms).toLocaleTimeString("zh-CN", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      });
+    }
+
+    function diagnoseCheck(row) {
+      const isAsk = String(row.side || "").toUpperCase() === "SELL";
+      const best = isAsk ? "底部" : "顶部";
+      const nonBest = isAsk ? "非底部" : "非顶部";
+      const positionText = row.position === 1 ? best : nonBest;
+      const prefix = row.isNewOrder ? "新挂单 · " : "";
+      const company = row.companyCode || "公司";
+
+      if (row.position != null) {
+        if (row.matchSource === "book-company") {
+          return {
+            status: `${prefix}${positionText} · 公司匹配`,
+            detail: `订单 ID 不同；按 ${company} · ${price(row.limit)} × ${fmt(row.remaining)} 定位`,
+            tone: "partial"
+          };
+        }
+        return {
+          status: `${prefix}${positionText}`,
+          detail: "",
+          tone: row.position > 1 ? "warn" : "ok"
+        };
+      }
+
+      if (Number(row.companyBookCandidateCount) > 1) {
+        return {
+          status: `${prefix}公司订单候选不唯一`,
+          detail: `订单本中有 ${row.companyBookCandidateCount} 笔 ${company} 同价同量订单`,
+          tone: "warn"
+        };
+      }
+      if (row.companyOrderPresent) {
+        return {
+          status: `${prefix}公司档位存在 · 位置待确认`,
+          detail: `${company} 有 ${price(row.limit)} 档位 · FIO ${timeOnly(row.bookTimestampMs)}`,
+          tone: "partial"
+        };
+      }
+      if (row.bookError) {
+        return {
+          status: `${prefix}订单本读取失败`,
+          detail: row.bookError,
+          tone: "warn"
+        };
+      }
+      if (row.bookSnapshotBeforeOrder) {
+        return {
+          status: `${prefix}订单本快照早于订单`,
+          detail: `FIO ${timeOnly(row.bookTimestampMs)} · 订单 ${timeOnly(row.createdAt)}`,
+          tone: "warn"
+        };
+      }
+      return {
+        status: `${prefix}FIO 未收录该订单`,
+        detail: row.bookTimestampMs
+          ? `快照 ${timeOnly(row.bookTimestampMs)} · ${company} 无 ${price(row.limit)} 档位`
+          : `${company} 订单本与公司价格档位均未命中`,
+        tone: "warn"
+      };
     }
 
     function render() {
@@ -924,15 +1121,16 @@
         return rank(a) - rank(b) || (a.ticker + a.exchange).localeCompare(b.ticker + b.exchange);
       });
       $("checkBody").innerHTML = rows.map((row) => {
-        const isAsk = String(row.side || "").toUpperCase() === "SELL";
-        let status = "盘口暂未同步";
-        if (row.position === 1) status = row.isNewOrder ? `新挂单 · ${isAsk ? "底部" : "顶部"}` : (isAsk ? "底部" : "顶部");
-        else if (row.position > 1) status = row.isNewOrder ? `新挂单 · ${isAsk ? "非底部" : "非顶部"}` : (isAsk ? "非底部" : "非顶部");
-        else if (row.companyOrderPresent) status = "已同步，位置待确认";
-        else if (row.isNewOrder) status = "新挂单 · 盘口暂未同步";
+        const diagnosis = diagnoseCheck(row);
+        const status = diagnosis.status;
         const spreadClass = row.spread == null ? "" : row.spread < 0 ? "negative" : "positive";
-        const statusClass = `result ${resultClass(status)}${status.includes("非顶部") || status.includes("非底部") ? " status-non-top" : ""}`;
-        return `<tr><td><span class="${statusClass}">${status}</span></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td>${sideChip(row.side)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
+        const statusClass = `result ${diagnosis.tone || resultClass(status)}${status.includes("非顶部") || status.includes("非底部") ? " status-non-top" : ""}`;
+        const statusTitle = [
+          diagnosis.detail,
+          row.bookTimestampMs ? `FIO 快照：${stamp(row.bookTimestampMs)}` : "",
+          row.createdAt ? `订单创建：${stamp(row.createdAt)}` : ""
+        ].filter(Boolean).join("；");
+        return `<tr><td><div class="check-status" title="${esc(statusTitle)}"><span class="${statusClass}">${esc(status)}</span>${diagnosis.detail ? `<span class="check-status__detail">${esc(diagnosis.detail)}</span>` : ""}</div></td><td>${materialTag(row.ticker)}</td><td>${exchangeChip(row.exchange)}</td><td>${sideChip(row.side)}</td><td class="num position-highlight group-start">${row.position ?? "—"}</td><td class="num">${fmt(row.remaining)}</td><td class="num initial-quantity">${fmt(row.initial)}</td><td class="num">${price(row.limit)} <span class="muted">${esc(row.currency)}</span></td><td class="num ${spreadClass}">${row.spread == null ? "—" : price(row.spread)}</td></tr>`;
       }).join("");
       const empty = $("checkEmpty");
       empty.hidden = rows.length > 0;
