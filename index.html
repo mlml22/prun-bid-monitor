@@ -153,7 +153,6 @@
     .result.missing { color: var(--muted); background: rgba(255,255,255,0.05); }
     .check-status { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.25; }
     .check-status__detail { color: var(--muted); font-size: 10px; line-height: 1.35; white-space: normal; }
-    .sse-meta { color: var(--blue); font-size: 11px; white-space: nowrap; }
     .positive { color: var(--green); }
     .negative { color: var(--red); }
     .muted { color: var(--muted); }
@@ -248,6 +247,7 @@
         <span>当前用户：<strong id="userLabel">—</strong></span>
         <span>最后刷新：<strong id="syncLabel">—</strong></span>
         <span>上次快照：<strong id="snapshotLabel">—</strong></span>
+        <span>ACT 扩展：<strong id="extensionLabel">未连接</strong></span>
       </div>
     </section>
 
@@ -301,7 +301,6 @@
         <h2>当前未完成订单的位置</h2>
         <div class="section-head__side">
           <span>BID 顶部为 1，ASK 底部为 1</span>
-          <span class="sse-meta" id="sseMeta" hidden></span>
           <div class="cx-inline" id="checkSideOptions" aria-label="当前未完成订单方向筛选"></div>
           <div class="cx-inline" id="cxOptions" aria-label="交易所筛选"></div>
         </div>
@@ -312,7 +311,7 @@
       </div>
     </section>
 
-    <p class="note"><strong>口径：</strong>BID 的“顶部”指 FIO BuyingOrders 的第一条，并按从上往下编号；ASK 的“底部”指 SellingOrders 中最低卖价，并按从下往上编号。ASK-BID 价差取当前最优卖价减最优买价。公开订单本缺少 OrderId 时，会按公司代码、方向、限价和剩余数量再次匹配；公司订单接口只能确认价格档位，不能恢复精确名次。FIO 快照早于订单创建时会单独标明。未解决的市场只共用一条 PRUNplanner SSE，并在浏览器内过滤，不按材料逐个建立连接。</p>
+    <p class="note"><strong>口径：</strong>BID 的“顶部”指 FIO BuyingOrders 的第一条，并按从上往下编号；ASK 的“底部”指 SellingOrders 中最低卖价，并按从下往上编号。ASK-BID 价差取当前最优卖价减最优买价。公开订单本缺少 OrderId 时，会按公司代码、方向、限价和剩余数量再次匹配；公司订单接口只能确认价格档位，不能恢复精确名次。FIO 快照早于订单创建时会单独标明。</p>
     <footer class="footer">PRUN 挂单巡检 · FIO READ ONLY · LOCAL SNAPSHOT · DARK MARKET UI</footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -328,8 +327,6 @@
     const REBID_SIDE_FILTER_STORAGE = "prun-bid-monitor:rebid-side-filter:v1";
     const CHECK_SIDE_FILTER_STORAGE = "prun-bid-monitor:check-side-filter:v1";
     const FIO_BASE = "https://rest.fnar.net";
-    const PRUNPLANNER_SSE_URL = "https://api.prunplanner.org/data/stream/?channels=cx";
-    const SSE_MAX_DURATION_MS = 45000;
     const APP_HEADER = "prun-bid-monitor-v1";
     const EXCHANGES = ["AI1", "IC1", "NC1", "CI1"];
     const CHANGE_SIDES = [
@@ -390,14 +387,8 @@
       materialBlacklist: new Set(loadMaterialBlacklist()),
       changeSideFilter: loadChangeSideFilter(),
       rebidSideFilter: loadOrderSideFilter(REBID_SIDE_FILTER_STORAGE),
-      checkSideFilter: loadOrderSideFilter(CHECK_SIDE_FILTER_STORAGE),
-      sseWatchSet: new Set(),
-      sseStatus: "idle",
-      sseLastMessageAt: null
+      checkSideFilter: loadOrderSideFilter(CHECK_SIDE_FILTER_STORAGE)
     };
-    let sseSource = null;
-    let sseTimeoutId = null;
-    let sseRenderQueued = false;
 
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]));
@@ -417,6 +408,15 @@
       return `<span class="side ${normalized === "BUY" ? "buy" : "sell"}">${normalized === "BUY" ? "BID" : "ASK"}</span>`;
     };
     const stamp = (value) => value ? new Date(value).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("prun-bid-monitor:extension-ready", () => {
+        const label = $("extensionLabel");
+        if (!label) return;
+        label.textContent = "已连接";
+        label.style.color = "var(--green)";
+      });
+    }
 
     function toast(text, error = false) {
       const el = $("toast");
@@ -543,7 +543,9 @@
           matchSource: c.matchSource, matchedBookOrderId: c.matchedBookOrderId,
           companyBookCandidateCount: c.companyBookCandidateCount, companyCode: c.companyCode,
           bookTimestamp: c.bookTimestamp, bookTimestampMs: c.bookTimestampMs,
-          bookSnapshotBeforeOrder: c.bookSnapshotBeforeOrder, bookError: c.bookError
+          bookSnapshotBeforeOrder: c.bookSnapshotBeforeOrder, bookError: c.bookError,
+          narrowPriceBandLow: c.narrowPriceBandLow, narrowPriceBandHigh: c.narrowPriceBandHigh,
+          widePriceBandLow: c.widePriceBandLow, widePriceBandHigh: c.widePriceBandHigh
         }))
       };
       try { localStorage.setItem(snapshotKey(user), JSON.stringify(payload)); } catch { /* ignore storage errors */ }
@@ -679,6 +681,10 @@
         matchedBookOrderId,
         companyBookCandidateCount,
         companyCode: companyCode || check.companyCode || "",
+        narrowPriceBandLow: book?.NarrowPriceBandLow == null ? null : num(book.NarrowPriceBandLow),
+        narrowPriceBandHigh: book?.NarrowPriceBandHigh == null ? null : num(book.NarrowPriceBandHigh),
+        widePriceBandLow: book?.WidePriceBandLow == null ? null : num(book.WidePriceBandLow),
+        widePriceBandHigh: book?.WidePriceBandHigh == null ? null : num(book.WidePriceBandHigh),
         bookTimestamp: book?.Timestamp || null,
         bookTimestampMs: Number.isFinite(bookTimestampMs) ? bookTimestampMs : null,
         bookSnapshotBeforeOrder: Number.isFinite(bookTimestampMs)
@@ -747,172 +753,6 @@
       });
     }
 
-    function marketKey(row) {
-      return `${String(row.ticker || "").toUpperCase()}.${String(row.exchange || "").toUpperCase()}`;
-    }
-
-    function needsSseResolution(check) {
-      if (check.position != null || check.bookError || Number(check.companyBookCandidateCount) > 1) return false;
-      const status = diagnoseCheck(check).status;
-      return status.includes("FIO 快照早于订单")
-        || status.includes("公司档位存在")
-        || status.includes("FIO 未收录该订单");
-    }
-
-    function recomputeSseWatchSet() {
-      state.sseWatchSet = new Set(state.checks.filter(needsSseResolution).map(marketKey));
-    }
-
-    function renderSseMeta() {
-      const el = $("sseMeta");
-      if (!el) return;
-      if (!state.sseWatchSet.size) {
-        el.hidden = true;
-        el.textContent = "";
-        return;
-      }
-      const keys = [...state.sseWatchSet];
-      const preview = keys.slice(0, 3).join(", ");
-      const suffix = keys.length > 3 ? ` 等 ${keys.length} 个` : "";
-      const mode = state.sseStatus === "live"
-        ? "SSE 实时中"
-        : state.sseStatus === "reconnecting"
-          ? "SSE 重连中"
-          : state.sseStatus === "timeout"
-            ? "SSE 等待超时"
-          : state.sseStatus === "unsupported"
-            ? "浏览器不支持 SSE"
-            : "SSE 连接中";
-      el.hidden = false;
-      el.textContent = `${mode} · 待定位：${preview}${suffix}${state.sseStatus === "timeout" ? " · 再次刷新重试" : ""}`;
-    }
-
-    function clearSseTimeout() {
-      if (sseTimeoutId != null) clearTimeout(sseTimeoutId);
-      sseTimeoutId = null;
-    }
-
-    function armSseTimeout() {
-      clearSseTimeout();
-      if (!state.sseWatchSet.size) return;
-      sseTimeoutId = setTimeout(() => {
-        sseTimeoutId = null;
-        if (!state.sseWatchSet.size) return;
-        closeSseConnection("timeout");
-        renderSseMeta();
-      }, SSE_MAX_DURATION_MS);
-    }
-
-    function closeSseConnection(nextStatus = "idle") {
-      clearSseTimeout();
-      if (sseSource) {
-        try { sseSource.close(); } catch { /* ignore close errors */ }
-      }
-      sseSource = null;
-      state.sseStatus = nextStatus;
-    }
-
-    function scheduleSseRender() {
-      if (sseRenderQueued) return;
-      sseRenderQueued = true;
-      const run = () => {
-        sseRenderQueued = false;
-        render();
-      };
-      if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
-      else setTimeout(run, 0);
-    }
-
-    function applySseMarketUpdate(payload) {
-      const key = `${String(payload?.material_ticker || "").toUpperCase()}.${String(payload?.exchange_code || "").toUpperCase()}`;
-      if (!state.sseWatchSet.has(key)) return;
-
-      const toBookOrders = (orders) => (Array.isArray(orders) ? orders : []).map((order) => ({
-        OrderId: null,
-        CompanyCode: String(order.company_code || "").toUpperCase(),
-        ItemCost: num(order.item_cost),
-        ItemCount: num(order.item_count)
-      }));
-      const book = {
-        BuyingOrders: toBookOrders(payload.buy_orders),
-        SellingOrders: toBookOrders(payload.sell_orders),
-        Timestamp: payload.worker_timestamp || payload.timestamp || ""
-      };
-
-      let touched = false;
-      let positioned = false;
-      state.checks = state.checks.map((check) => {
-        if (marketKey(check) !== key || check.position != null) return check;
-        const matched = applyBookMatch(check, book, state.companyCode);
-        if (matched.position == null) return check;
-        touched = true;
-        positioned = true;
-        return {
-          ...matched,
-          matchSource: "sse-company",
-          matchedBookOrderId: "",
-          companyOrderPresent: false,
-          sseTimestamp: payload.timestamp || null,
-          sseWorkerTimestamp: payload.worker_timestamp || payload.timestamp || null,
-          sseTimestampMs: Date.parse(payload.worker_timestamp || payload.timestamp || "") || null
-        };
-      });
-      if (!touched || !positioned) {
-        state.sseLastMessageAt = Date.now();
-        renderSseMeta();
-        return;
-      }
-
-      state.sseLastMessageAt = Date.now();
-      if (!state.checks.some((check) => marketKey(check) === key && check.position == null)) {
-        state.sseWatchSet.delete(key);
-      }
-      if (!state.sseWatchSet.size) closeSseConnection();
-
-      state.rebidResults = rebidResults(
-        state.previous?.checks || [],
-        state.checks,
-        state.previous?.orders || [],
-        Boolean(state.previous?.checks)
-      );
-      scheduleSseRender();
-    }
-
-    function ensureSseConnection(restartAttempt = false) {
-      if (!state.sseWatchSet.size) {
-        closeSseConnection();
-        renderSseMeta();
-        return;
-      }
-      if (sseSource) {
-        if (restartAttempt) armSseTimeout();
-        renderSseMeta();
-        return;
-      }
-      if (typeof EventSource !== "function") {
-        state.sseStatus = "unsupported";
-        renderSseMeta();
-        return;
-      }
-
-      state.sseStatus = "connecting";
-      sseSource = new EventSource(PRUNPLANNER_SSE_URL);
-      armSseTimeout();
-      sseSource.onopen = () => {
-        state.sseStatus = "live";
-        renderSseMeta();
-      };
-      sseSource.onerror = () => {
-        state.sseStatus = "reconnecting";
-        renderSseMeta();
-      };
-      sseSource.onmessage = (event) => {
-        state.sseStatus = "live";
-        try { applySseMarketUpdate(JSON.parse(event.data)); } catch { /* ignore malformed stream events */ }
-      };
-      renderSseMeta();
-    }
-
     async function mapLimit(items, limit, fn) {
       const out = new Array(items.length); let next = 0;
       async function worker() {
@@ -958,6 +798,10 @@
             matchSource: position != null ? "book-id" : "",
             matchedBookOrderId: position != null ? String(bookOrders[at].OrderId || "") : "",
             companyBookCandidateCount: 0,
+            narrowPriceBandLow: book?.NarrowPriceBandLow == null ? null : num(book.NarrowPriceBandLow),
+            narrowPriceBandHigh: book?.NarrowPriceBandHigh == null ? null : num(book.NarrowPriceBandHigh),
+            widePriceBandLow: book?.WidePriceBandLow == null ? null : num(book.WidePriceBandLow),
+            widePriceBandHigh: book?.WidePriceBandHigh == null ? null : num(book.WidePriceBandHigh),
             bookTimestamp: book?.Timestamp || null,
             bookTimestampMs: Number.isFinite(bookTimestampMs) ? bookTimestampMs : null,
             bookSnapshotBeforeOrder: Number.isFinite(bookTimestampMs)
@@ -1055,7 +899,7 @@
 
     function resultClass(text) {
       if (text === "已到顶部" || text === "已到底部" || text === "已完成" || text.includes("新顶部 BID 替代") || text.includes("新底部 ASK 替代")) return "ok";
-      if (text.includes("公司匹配") || text.includes("公司档位存在") || text.includes("位置待确认") || text.includes("SSE")) return "partial";
+      if (text.includes("公司匹配") || text.includes("公司档位存在") || text.includes("位置待确认")) return "partial";
       if (text.includes("快照早于") || text.includes("未收录") || text.includes("读取失败")) return "warn";
       if (text.includes("已同步") || text.includes("同步中") || text.includes("新挂单")) return "partial";
       if (text.includes("非顶部") || text.includes("非底部") || text.includes("消失")) return "warn";
@@ -1081,13 +925,6 @@
       const company = row.companyCode || "公司";
 
       if (row.position != null) {
-        if (row.matchSource === "sse-company") {
-          return {
-            status: `${prefix}${positionText} · SSE 匹配`,
-            detail: `PRUNplanner SSE · ${company} · ${price(row.limit)} × ${fmt(row.remaining)} · ${timeOnly(row.sseTimestampMs)}`,
-            tone: "partial"
-          };
-        }
         if (row.matchSource === "book-company") {
           return {
             status: `${prefix}${positionText} · 公司匹配`,
@@ -1148,7 +985,6 @@
       const currentBids = currentNonBest.filter((x) => String(x.side || "BUY").toUpperCase() === "BUY").length;
       const currentAsks = currentNonBest.filter((x) => String(x.side || "").toUpperCase() === "SELL").length;
       $("rebidMeta").textContent = `当前 ${currentBids} 条非顶部 BID / ${currentAsks} 条非底部 ASK`;
-      renderSseMeta();
       renderFilters();
       renderRebid(); renderChanges(); renderChecks();
     }
@@ -1328,16 +1164,45 @@
     }
 
     function resetView() {
-      closeSseConnection();
-      state.sseWatchSet = new Set(); state.sseLastMessageAt = null;
       state.previous = null; state.orders = []; state.openBids = []; state.openAsks = []; state.checks = []; state.completed = []; state.changes = []; state.rebidResults = []; state.user = ""; state.companyCode = ""; state.lastSync = null;
       $("rebidBody").innerHTML = ""; $("changeBody").innerHTML = ""; $("checkBody").innerHTML = "";
       $("rebidEmpty").hidden = false; $("changeEmpty").hidden = false; $("checkEmpty").hidden = false;
       $("rebidEmpty").textContent = "尚未刷新 FIO。"; $("changeEmpty").textContent = "尚未刷新 FIO。"; $("checkEmpty").textContent = "尚未刷新 FIO。";
       $("userLabel").textContent = "—"; $("syncLabel").textContent = "—"; $("snapshotLabel").textContent = "—";
-      renderSseMeta();
       renderFilters();
       setStatus("未连接 FIO");
+    }
+
+    function publishExtensionSnapshot() {
+      if (typeof window === "undefined" || typeof CustomEvent !== "function") return;
+      const detail = {
+        protocol: "prun-bid-monitor:snapshot:v1",
+        generatedAt: state.lastSync || Date.now(),
+        user: state.user,
+        companyCode: state.companyCode,
+        materialCategories: Object.fromEntries(state.materialCategories),
+        orders: state.orders.filter((order) => order.isOpen).map((order) => ({
+          id: order.id, ticker: order.ticker, exchange: order.exchange, side: order.side,
+          limit: order.limit, currency: order.currency, remaining: order.remaining,
+          initial: order.initial, createdAt: order.createdAt, status: order.status
+        })),
+        checks: state.checks.map((check) => ({
+          id: check.id, ticker: check.ticker, exchange: check.exchange, side: check.side,
+          limit: check.limit, currency: check.currency, remaining: check.remaining,
+          initial: check.initial, position: check.position, topBid: check.topBid, topAsk: check.topAsk,
+          spread: check.spread, companyCode: check.companyCode, matchSource: check.matchSource,
+          bookTimestamp: check.bookTimestamp, bookTimestampMs: check.bookTimestampMs,
+          bookSnapshotBeforeOrder: check.bookSnapshotBeforeOrder, isNewOrder: check.isNewOrder,
+          narrowPriceBandLow: check.narrowPriceBandLow, narrowPriceBandHigh: check.narrowPriceBandHigh,
+          widePriceBandLow: check.widePriceBandLow, widePriceBandHigh: check.widePriceBandHigh
+        }))
+      };
+      if (document.documentElement?.dataset) {
+        document.documentElement.dataset.pbmSnapshot = JSON.stringify(detail);
+      }
+      window.dispatchEvent(new CustomEvent("prun-bid-monitor:snapshot", {
+        detail: { protocol: detail.protocol, generatedAt: detail.generatedAt }
+      }));
     }
 
     async function refresh() {
@@ -1367,8 +1232,6 @@
           ...check,
           isNewOrder: hasPreviousOrders && !previousIds.has(check.id)
         }));
-        recomputeSseWatchSet();
-        ensureSseConnection(true);
         const compared = compare(state.previous?.orders || [], state.orders, state.checks);
         state.completed = compared.completed;
         state.changes = compared.changes;
@@ -1380,6 +1243,7 @@
         );
         render();
         saveSnapshot(auth, state.orders, state.checks, state.lastSync);
+        publishExtensionSnapshot();
         const nonTop = state.checks.filter((x) => x.side === "BUY" && x.position > 1).length;
         const nonBottom = state.checks.filter((x) => x.side === "SELL" && x.position > 1).length;
         toast(state.previous
