@@ -942,7 +942,7 @@
       }
       if (row.bookSnapshotBeforeOrder) {
         return {
-          status: `${prefix}订单本快照早于订单`,
+          status: `${prefix}FIO 快照早于订单`,
           detail: `FIO ${timeOnly(row.bookTimestampMs)} · 订单 ${timeOnly(row.createdAt)}`,
           tone: "warn"
         };
