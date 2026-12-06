@@ -945,7 +945,7 @@
           return {
             status: `${prefix}${positionText} · 游戏确认`,
             detail: `浏览器插件 · 游戏订单本 ${timeOnly(row.gameReceivedAt)}`,
-            tone: "partial"
+            tone: row.position > 1 ? "warn" : "ok"
           };
         }
         if (row.matchSource === "book-company") {
