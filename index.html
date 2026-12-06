@@ -329,6 +329,7 @@
     const CHECK_SIDE_FILTER_STORAGE = "prun-bid-monitor:check-side-filter:v1";
     const FIO_BASE = "https://rest.fnar.net";
     const PRUNPLANNER_SSE_URL = "https://api.prunplanner.org/data/stream/?channels=cx";
+    const SSE_MAX_DURATION_MS = 20000;
     const APP_HEADER = "prun-bid-monitor-v1";
     const EXCHANGES = ["AI1", "IC1", "NC1", "CI1"];
     const CHANGE_SIDES = [
@@ -395,6 +396,7 @@
       sseLastMessageAt: null
     };
     let sseSource = null;
+    let sseTimeoutId = null;
     let sseRenderQueued = false;
 
     const $ = (id) => document.getElementById(id);
@@ -776,19 +778,38 @@
         ? "SSE 实时中"
         : state.sseStatus === "reconnecting"
           ? "SSE 重连中"
+          : state.sseStatus === "timeout"
+            ? "SSE 等待超时"
           : state.sseStatus === "unsupported"
             ? "浏览器不支持 SSE"
             : "SSE 连接中";
       el.hidden = false;
-      el.textContent = `${mode} · 待定位：${preview}${suffix}`;
+      el.textContent = `${mode} · 待定位：${preview}${suffix}${state.sseStatus === "timeout" ? " · 再次刷新重试" : ""}`;
     }
 
-    function closeSseConnection() {
+    function clearSseTimeout() {
+      if (sseTimeoutId != null) clearTimeout(sseTimeoutId);
+      sseTimeoutId = null;
+    }
+
+    function armSseTimeout() {
+      clearSseTimeout();
+      if (!state.sseWatchSet.size) return;
+      sseTimeoutId = setTimeout(() => {
+        sseTimeoutId = null;
+        if (!state.sseWatchSet.size) return;
+        closeSseConnection("timeout");
+        renderSseMeta();
+      }, SSE_MAX_DURATION_MS);
+    }
+
+    function closeSseConnection(nextStatus = "idle") {
+      clearSseTimeout();
       if (sseSource) {
         try { sseSource.close(); } catch { /* ignore close errors */ }
       }
       sseSource = null;
-      state.sseStatus = "idle";
+      state.sseStatus = nextStatus;
     }
 
     function scheduleSseRender() {
@@ -819,22 +840,28 @@
       };
 
       let touched = false;
+      let positioned = false;
       state.checks = state.checks.map((check) => {
         if (marketKey(check) !== key || check.position != null) return check;
         const matched = applyBookMatch(check, book, state.companyCode);
+        if (matched.position == null) return check;
         touched = true;
+        positioned = true;
         return {
           ...matched,
-          matchSource: matched.position != null ? "sse-company" : "",
+          matchSource: "sse-company",
           matchedBookOrderId: "",
           companyOrderPresent: false,
-          sseChecked: true,
           sseTimestamp: payload.timestamp || null,
           sseWorkerTimestamp: payload.worker_timestamp || payload.timestamp || null,
           sseTimestampMs: Date.parse(payload.worker_timestamp || payload.timestamp || "") || null
         };
       });
-      if (!touched) return;
+      if (!touched || !positioned) {
+        state.sseLastMessageAt = Date.now();
+        renderSseMeta();
+        return;
+      }
 
       state.sseLastMessageAt = Date.now();
       if (!state.checks.some((check) => marketKey(check) === key && check.position == null)) {
@@ -851,13 +878,14 @@
       scheduleSseRender();
     }
 
-    function ensureSseConnection() {
+    function ensureSseConnection(restartAttempt = false) {
       if (!state.sseWatchSet.size) {
         closeSseConnection();
         renderSseMeta();
         return;
       }
       if (sseSource) {
+        if (restartAttempt) armSseTimeout();
         renderSseMeta();
         return;
       }
@@ -869,6 +897,7 @@
 
       state.sseStatus = "connecting";
       sseSource = new EventSource(PRUNPLANNER_SSE_URL);
+      armSseTimeout();
       sseSource.onopen = () => {
         state.sseStatus = "live";
         renderSseMeta();
@@ -1073,20 +1102,6 @@
         };
       }
 
-      if (row.sseChecked) {
-        if (Number(row.companyBookCandidateCount) > 1) {
-          return {
-            status: `${prefix}SSE 公司候选不唯一`,
-            detail: `SSE 中有 ${row.companyBookCandidateCount} 笔 ${company} 同价同量订单`,
-            tone: "warn"
-          };
-        }
-        return {
-          status: `${prefix}SSE 未找到该订单`,
-          detail: `PRUNplanner SSE ${timeOnly(row.sseTimestampMs)} · ${company} 无 ${price(row.limit)} × ${fmt(row.remaining)}`,
-          tone: "warn"
-        };
-      }
       if (Number(row.companyBookCandidateCount) > 1) {
         return {
           status: `${prefix}公司订单候选不唯一`,
@@ -1353,7 +1368,7 @@
           isNewOrder: hasPreviousOrders && !previousIds.has(check.id)
         }));
         recomputeSseWatchSet();
-        ensureSseConnection();
+        ensureSseConnection(true);
         const compared = compare(state.previous?.orders || [], state.orders, state.checks);
         state.completed = compared.completed;
         state.changes = compared.changes;
